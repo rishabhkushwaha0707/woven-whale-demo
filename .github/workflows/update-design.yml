@@ -1,0 +1,44 @@
+# The green "Update GitHub" button in the style strip opens an issue with a design code.
+# Only the repository owner's issues are used. The code is checked before anything changes.
+name: Update design
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+  pages: write
+concurrency:
+  group: update-design
+jobs:
+  update:
+    if: github.event.issue.user.login == github.repository_owner && github.event.issue.title == 'Update design'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Put the design into the page
+        env:
+          DESIGN: ${{ github.event.issue.body }}
+        run: python3 .github/apply_design.py
+      - name: Save and rebuild the live site
+        run: |
+          if git diff --quiet -- index.html; then
+            gh issue close "$ISSUE" --repo "$REPO" --comment "This design is already live. Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update design from the style strip" -- index.html
+          git push origin HEAD:main
+          gh api -X POST "repos/$REPO/pages/builds"
+          gh issue close "$ISSUE" --repo "$REPO" --comment "Done. The live page will show this design in a minute or two."
+      - name: Say so if it did not work
+        if: failure()
+        run: gh issue comment "$ISSUE" --repo "$REPO" --body "This did not work, so the live page was not changed. Tell Claude in the chat."
