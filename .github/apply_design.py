@@ -3,15 +3,16 @@ Example code: WW indigo cormorant raised white auto photo 558,100,1 tile -,-,-,-
 Anything that does not match the allowed values exactly is refused."""
 import os, re, sys
 
-STYLES = "bronze navy green terracotta peacock olive wine cocoa indigo gold".split()
+STYLES = "loom rust ink moss royal bronze navy green terracotta peacock olive wine cocoa indigo gold".split()
 FONTS = {
+    "outfit": "Outfit:wght@300;400;500;600", "plain": "Outfit:wght@300;400;500;600",
     "cormorant": "Cormorant+Garamond:wght@400;500;600", "bodoni": "Bodoni+Moda:wght@400;500",
     "playfair": "Playfair+Display:wght@400;500", "garamond": "EB+Garamond:wght@400;500",
     "gilda": "Gilda+Display", "prata": "Prata", "marcellus": "Marcellus", "italiana": "Italiana",
     "tenor": "Tenor+Sans", "jost": "Jost:wght@400",
 }
-TILES = "soft rich float line bold double stitch weave grad raised inset sharp open".split()
-TILE_COLOURS = "white ivory cream sand blush rose sage mint mist lilac pearl match two".split()
+TILES = "studio soft rich float line bold double stitch weave grad raised inset sharp open".split()
+TILE_COLOURS = "snow stone parch leaf white ivory cream sand blush rose sage mint mist lilac pearl match two".split()
 PHOTOS = "auto tall wide".split()
 CODE = re.compile(r"WW ([a-z]+) ([a-z]+) ([a-z]+) ([a-z]+) ([a-z]+) photo (\d{1,3}),(\d{1,3}),(\d{1,2}) tile (-|\d{1,2}),(-|\d{1,2}),(-|\d{1,2}),(-|\d{1,2})")
 
