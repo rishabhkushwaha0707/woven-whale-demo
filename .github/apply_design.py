@@ -64,7 +64,8 @@ def read(html):
 if __name__ == "__main__":
     old = open("index.html", encoding="utf-8").read()
     try:
-        new = apply(old, os.environ.get("DESIGN", ""))
+        lines = os.environ.get("DESIGN", "").strip().splitlines()
+        new = apply(old, lines[0] if lines else "")  # only the first line is the code
     except ValueError as e:
         print("refused:", e)
         sys.exit(1)
