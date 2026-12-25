@@ -1,8 +1,9 @@
 # Woven Whale demo
 
-Design demo of the product page, bag and side menu. This is not the live store.
+Design demo of the listing page, product page, bag and side menu. This is not the live store.
 
-- Open `index.html` to view it. No build step is needed.
+- Open `index.html` for the product page, or `index.html#shop` for the listing page. No build step is needed.
+- The product list (`LIST`) was copied from the store on 25 Dec 2026. Load it from the store in the real site.
 - Final design, chosen 25 Dec 2026: Indigo, Cormorant, raised white tiles.
 - The checkout and reviews are samples. Nothing is charged, sent or saved.
 - Prices, stock and delivery dates are copied in by hand. The real site must load them from the store.
