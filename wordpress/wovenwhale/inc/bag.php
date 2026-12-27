@@ -8,12 +8,22 @@ define( 'WW_COD_FEE', (float) ww_v( 'rules', 'money', 'cod' ) );        // added
 define( 'WW_ONLINE_MAX', (float) ww_v( 'rules', 'money', 'onmax' ) );   // and never more than this
 function ww_online_off( $n ) { $d = round( $n * WW_ONLINE_OFF / 100 ); return WW_ONLINE_MAX > 0 ? min( $d, WW_ONLINE_MAX ) : $d; }
 function ww_online( $n ) { return round( $n - ww_online_off( $n ) ); }
-/** The coupons shown to customers: code => [percent, minimum]. Both come from the coupon in Marketing > Coupons. */
+/** The coupons shown to customers: code => [percent, minimum, only these products]. Both come from the coupon in Marketing > Coupons. */
 function ww_coupons() {
 	static $r = null; if ( null !== $r ) return $r; $r = array();
-	foreach ( explode( ',', ww_v( 'rules', 'money', 'codes' ) ) as $k ) { $k = wc_format_coupon_code( trim( $k ) ); if ( '' === $k ) continue; $c = new WC_Coupon( $k ); if ( ! $c->get_id() || 'publish' !== $c->get_status() || 'percent' !== $c->get_discount_type() || ( $c->get_date_expires() && $c->get_date_expires()->getTimestamp() < time() ) || ( $c->get_usage_limit() && $c->get_usage_count() >= $c->get_usage_limit() ) ) continue; $r[ $k ] = array( (float) $c->get_amount(), (float) $c->get_minimum_amount() ); }
+	foreach ( explode( ',', ww_v( 'rules', 'money', 'codes' ) ) as $k ) { $k = wc_format_coupon_code( trim( $k ) ); if ( '' === $k ) continue; $c = new WC_Coupon( $k ); if ( ! $c->get_id() || 'publish' !== $c->get_status() || 'percent' !== $c->get_discount_type() || ( $c->get_date_expires() && $c->get_date_expires()->getTimestamp() < time() ) || ( $c->get_usage_limit() && $c->get_usage_count() >= $c->get_usage_limit() ) ) continue; $r[ $k ] = array( (float) $c->get_amount(), (float) $c->get_minimum_amount(), array_map( 'intval', $c->get_product_ids() ) ); }
 	uasort( $r, fn( $a, $b ) => $a[1] <=> $b[1] ); return $r;
 }
+
+/** What a coupon takes off this bag. A coupon for some products counts only those. */
+function ww_cp_save( $c, $s ) {
+	if ( $s['now'] <= 0 || $s['now'] < $c[1] ) return 0; $n = $s['now'];
+	if ( $c[2] ) { $n = 0; foreach ( WC()->cart->get_cart() as $it ) if ( in_array( (int) $it['product_id'], $c[2], true ) || in_array( (int) $it['variation_id'], $c[2], true ) ) $n += (float) wc_get_price_to_display( $it['data'] ) * $it['quantity']; }
+	return round( $n * $c[0] / 100 );
+}
+/** A coupon made for this product, if there is one: [code, percent]. */
+function ww_cp_for( $id ) { foreach ( ww_coupons() as $k => $c ) if ( in_array( (int) $id, $c[2], true ) ) return array( strtoupper( $k ), (int) $c[0] ); return null; }
+function ww_cp_names( $c ) { return 'Only on: ' . implode( ', ', array_map( fn( $i ) => html_entity_decode( get_the_title( $i ) ), array_slice( $c[2], 0, 6 ) ) ); }
 
 function ww_gateways() { return WC()->payment_gateways() ? WC()->payment_gateways()->get_available_payment_gateways() : array(); }
 /** The payment choice so far. Online first, because it saves the customer money. */
@@ -108,12 +118,12 @@ function ww_bag() {
 }
 /** One coupon as a ticket: ready, applied, or how much more is needed. */
 function ww_ticket( $k, $c, $s, $best = false ) {
-	$on = in_array( $k, WC()->cart->get_applied_coupons(), true ); $ok = $s['now'] >= $c[1];
-	$t = $on ? 'You save ' . ww_rs( $s['cp'] ) : ( $ok ? 'Save ' . ww_rs( round( $s['now'] * $c[0] / 100 ) ) . ' on this bag' : ( $s['now'] > 0 ? 'Add ' . ww_rs( $c[1] - $s['now'] ) . ' more to use it' : 'On bags above ' . ww_rs( $c[1] ) ) );
-	return '<div class="cpt' . ( $on ? ' cpt-in' : ( $ok ? ' cpt-ok' : ' cpt-no' ) ) . '"><div class="cptl"><b>' . (int) $c[0] . '%</b><span>off</span></div><div class="cptr"><div><b>' . strtoupper( $k ) . ( $best && ! $on ? '<i>Best for you</i>' : '' ) . '</b><small>' . $t . '</small>' . ( ! $on && ! $ok && $s['now'] > 0 ? '<u><s style="width:' . min( 100, (int) round( $s['now'] / $c[1] * 100 ) ) . '%"></s></u>' : '' ) . '</div>'
+	$on = in_array( $k, WC()->cart->get_applied_coupons(), true ); $sv = ww_cp_save( $c, $s ); $ok = $sv > 0;
+	$t = $on ? 'You save ' . ww_rs( $s['cp'] ) : ( $ok ? 'Save ' . ww_rs( $sv ) . ' on this bag' : ( $c[2] ? esc_html( ww_cp_names( $c ) ) : ( $s['now'] > 0 ? 'Add ' . ww_rs( $c[1] - $s['now'] ) . ' more to use it' : 'On bags above ' . ww_rs( $c[1] ) ) ) );
+	return '<div class="cpt' . ( $on ? ' cpt-in' : ( $ok ? ' cpt-ok' : ' cpt-no' ) ) . '"><div class="cptl"><b>' . (int) $c[0] . '%</b><span>off</span></div><div class="cptr"><div><b>' . strtoupper( $k ) . ( $best && ! $on ? '<i>Best for you</i>' : '' ) . '</b><small>' . $t . '</small>' . ( ! $on && ! $ok && ! $c[2] && $s['now'] > 0 ? '<u><s style="width:' . min( 100, (int) round( $s['now'] / $c[1] * 100 ) ) . '%"></s></u>' : '' ) . '</div>'
 		. ( $on ? '<button type="button" data-cr="' . esc_attr( $k ) . '">Remove</button>' : ( $ok ? '<button type="button" class="f" data-ca="' . esc_attr( $k ) . '">Apply</button>' : '' ) ) . '</div></div>';
 }
-function ww_ticket_pick( $s ) { $b = $n = null; foreach ( ww_coupons() as $k => $c ) if ( $s['now'] >= $c[1] ) $b = $k; elseif ( ! $n ) $n = $k; return array( $b, $n ); }
+function ww_ticket_pick( $s ) { $b = $n = null; $m = 0; foreach ( ww_coupons() as $k => $c ) { $v = ww_cp_save( $c, $s ); if ( $v > 0 && $v >= $m ) { $m = $v; $b = $k; } elseif ( ! $v && ! $c[2] && ! $n ) $n = $k; } return array( $b, $n ); }
 function ww_coupon_box( $s ) {
 	$all = ww_coupons(); list( $b, $n ) = ww_ticket_pick( $s ); $ap = array_values( array_intersect( WC()->cart->get_applied_coupons(), array_keys( $all ) ) ); $k = $ap[0] ?? ( $b ?: $n );
 	$other = array_diff( WC()->cart->get_applied_coupons(), array_keys( $all ) ); $h = '';
