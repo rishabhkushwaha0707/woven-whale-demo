@@ -141,3 +141,16 @@ add_filter( 'the_content', function ( $h ) {
 	if ( ! str_contains( $h, '[' ) ) return $h;
 	return preg_replace( '#\[/?(ux_\w+|section|row|row_inner|col|col_inner|gap|button|divider|title|text|text_box|accordion|accordion-item|tabgroup|tab|featured_box|share|follow|blog_posts|scroll_to|message_box|lightbox|page_header|logo|block|map|products_pinterest_style|product_lookbook)\b[^\]]*\]#', '', $h );
 }, 12 );
+
+/* Files of plugins whose job this theme does itself. The plugins stay active; only their front-end files are left out. */
+const WW_UNUSED = '#/plugins/(ultimate-member|yith-woocommerce-wishlist|woo-variation-swatches|wpc-linked-variation|product-size-chart-for-woo|fastrr-checkout)/#';
+function ww_drop_unused() {
+	foreach ( array( wp_styles(), wp_scripts() ) as $q )
+		foreach ( $q->queue as $h ) if ( isset( $q->registered[ $h ] ) && is_string( $q->registered[ $h ]->src ) && preg_match( WW_UNUSED, $q->registered[ $h ]->src ) ) $q->dequeue( $h );
+}
+add_action( 'wp_enqueue_scripts', 'ww_drop_unused', PHP_INT_MAX );
+add_action( 'wp_print_styles', 'ww_drop_unused', PHP_INT_MAX );
+add_action( 'wp_footer', 'ww_drop_unused', 1 );
+add_action( 'wp_print_footer_scripts', 'ww_drop_unused', 1 );
+/* Small style patches saved in "Custom CSS & JS" were written for the old theme. */
+add_filter( 'option_custom-css-js-tree', fn( $v ) => is_admin() ? $v : array() );
