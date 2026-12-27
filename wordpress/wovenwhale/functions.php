@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.4.1' );
+define( 'WW_VER', '0.5.0' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -133,6 +133,8 @@ function ww_rail( $ids ) {
 require WW_DIR . '/inc/bag.php';
 require WW_DIR . '/inc/shop.php';
 require WW_DIR . '/inc/account.php';
+require WW_DIR . '/inc/profile.php';
+require WW_DIR . '/inc/orders.php';
 if ( is_admin() ) { require WW_DIR . '/inc/setup.php'; require WW_DIR . '/inc/admin.php'; }
 
 /** Homepage banners: the defaults, changed by Appearance > Homepage banners. */
