@@ -20,7 +20,7 @@ add_filter( 'show_admin_bar', fn( $s ) => current_user_can( 'edit_posts' ) ? $s 
 
 function ww_status( $o ) {
 	$n = wc_get_order_status_name( $o->get_status() );
-	return array( 'pending' => 'Payment not finished', 'processing' => 'Being packed', 'on-hold' => 'Waiting for payment', 'completed' => 'Delivered', 'shipped' => 'On the way', 'received' => 'Delivered', 'rto' => 'Came back to us', 'cancelled' => 'Cancelled', 'refunded' => 'Refunded', 'failed' => 'Payment failed' )[ $o->get_status() ] ?? $n;
+	return array( 'pending' => 'Payment not finished', 'processing' => 'Being packed', 'on-hold' => 'Waiting for payment', 'completed' => 'del' === ww_v( 'rules', 'after', 'comp' ) ? 'Delivered' : 'On the way', 'shipped' => 'On the way', 'received' => 'Delivered', 'rto' => 'Came back to us', 'cancelled' => 'Cancelled', 'refunded' => 'Refunded', 'failed' => 'Payment failed' )[ $o->get_status() ] ?? $n;
 }
 function ww_order_card( $o ) {
 	$im = ''; $names = array();

@@ -11,7 +11,7 @@ define( 'WW_STAGING', true );
 /* Switches, under Settings > Staging switches. Messages only ever reach the team's own addresses and numbers. */
 function ww_stg() {
 	static $o = null;
-	if ( null === $o ) $o = array_merge( array( 'mail' => 1, 'sms' => 1, 'pay' => 1, 'ads' => 1, 'to' => 'wovenwhaleclothing@gmail.com', 'ph' => '8977717201' ), (array) get_option( 'ww_staging', array() ) );
+	if ( null === $o ) $o = array_merge( array( 'mail' => 1, 'sms' => 1, 'pay' => 1, 'ads' => 1, 'shop' => 1, 'to' => 'wovenwhaleclothing@gmail.com', 'ph' => '8977717201' ), (array) get_option( 'ww_staging', array() ) );
 	return $o;
 }
 function ww_stg_list( $k ) { return array_values( array_filter( array_map( fn( $x ) => 'ph' === $k ? substr( preg_replace( '/\D/', '', $x ), -10 ) : strtolower( trim( $x ) ), explode( ',', ww_stg()[ $k ] ) ) ) ); }
@@ -19,7 +19,7 @@ function ww_stg_list( $k ) { return array_values( array_filter( array_map( fn( $
 /* Not loaded here: anything that syncs with live accounts or replaces checkout. Nothing is deactivated, so no "goodbye" call reaches the live accounts. */
 const WW_GUARD_ALL = array( 'sms-alert', 'woocommerce-chakra-whatsapp', 'mailchimp-for-woocommerce', 'facebook-for-woocommerce', 'google-listings-and-ads', 'google-site-kit', 'pinterest-for-woocommerce', 'pixelyoursite', 'wigzo', 'fastrr-checkout', 'gokwik-checkout-36', 'jetpack', 'insert-headers-and-footers', 'woo-razorpay', 'updraftplus' );
 function ww_stg_off() {
-	$s = ww_stg(); $on = array_merge( $s['sms'] ? array( 'sms-alert', 'woocommerce-chakra-whatsapp' ) : array(), $s['pay'] ? array( 'woo-razorpay' ) : array(), $s['ads'] ? array( 'facebook-for-woocommerce' ) : array() );
+	$s = ww_stg(); $on = array_merge( $s['sms'] ? array( 'sms-alert', 'woocommerce-chakra-whatsapp' ) : array(), $s['pay'] ? array( 'woo-razorpay' ) : array(), $s['ads'] ? array( 'facebook-for-woocommerce' ) : array(), $s['shop'] ? array( 'fastrr-checkout', 'wigzo', 'insert-headers-and-footers' ) : array() );
 	return array_diff( WW_GUARD_ALL, $on );
 }
 add_filter( 'option_active_plugins', function ( $p ) {
@@ -66,6 +66,9 @@ add_action( 'plugins_loaded', function () { $k = trim( (string) ( $_POST['woocom
 function ww_stg_rzp() { $o = get_option( 'woocommerce_razorpay_settings' ); return ww_stg()['pay'] && is_array( $o ) && ! empty( $o['key_id'] ) && ! empty( $o['key_secret'] ) && 'yes' === ( $o['enabled'] ?? '' ); }
 /* Facebook pixel: its events are recorded in the page (wwEvents) and never sent, so test orders cannot reach the ad account. */
 add_action( 'wp_head', function () { if ( ww_stg()['ads'] ) echo '<script data-no-optimize="1" data-no-defer="1">window.wwEvents=[];window.fbq=window._fbq=function(){wwEvents.push([].slice.call(arguments));console.info("Pixel, not sent:",arguments[0],arguments[1])};fbq.queue=[];fbq.loaded=true;fbq.version="2.0"</script>'; }, -9999 );
+/* Google and Engage 360: recorded in the page (wwEvents), never sent. Engage 360's own script is not loaded here. */
+add_action( 'wp_head', function () { if ( ww_stg()['shop'] ) echo '<script data-no-optimize="1" data-no-defer="1">window.wwEvents=window.wwEvents||[];window.dataLayer=window.dataLayer||[];window.gtag=function(){var a=[].slice.call(arguments);if(a[0]==="get"&&typeof a[3]==="function"){a[3]("staging");return}wwEvents.push(["google"].concat(a));console.info("Google, not sent:",a[1])};window.wigzo=function(){wwEvents.push(["engage"].concat([].slice.call(arguments)));console.info("Engage 360, not sent:",arguments[1])}</script>'; }, -9998 );
+add_action( 'init', function () { remove_action( 'wp_head', 'wigzo_add_wigzo_script' ); } );
 /* No outside calls except WordPress and WooCommerce downloads. */
 add_filter( 'pre_http_request', function ( $r, $a, $url ) {
 	$h = (string) wp_parse_url( $url, PHP_URL_HOST );
@@ -80,16 +83,16 @@ add_filter( 'wp_robots', function ( $r ) { return array( 'noindex' => true, 'nof
 add_filter( 'wpseo_robots', fn() => 'noindex, nofollow', PHP_INT_MAX );
 add_action( 'admin_notices', function () {
 	$s = ww_stg(); $f = fn( $b ) => $b ? 'on' : 'off';
-	echo '<div class="notice notice-info"><p><b>Woven Whale staging.</b> Emails: ' . $f( $s['mail'] ) . ', team only. SMS and WhatsApp: ' . $f( $s['sms'] ) . ', team numbers only. Razorpay: ' . ( ww_stg_rzp() ? 'on, test mode' : ( $s['pay'] ? 'waiting for test keys' : 'off' ) ) . '. Facebook events: ' . ( $s['ads'] ? 'recorded, not sent' : 'off' ) . '. <a href="' . esc_url( admin_url( 'options-general.php?page=ww-staging' ) ) . '">Change</a></p></div>';
+	echo '<div class="notice notice-info"><p><b>Woven Whale staging.</b> Emails: ' . $f( $s['mail'] ) . ', team only. SMS and WhatsApp: ' . $f( $s['sms'] ) . ', team numbers only. Razorpay: ' . ( ww_stg_rzp() ? 'on, test mode' : ( $s['pay'] ? 'waiting for test keys' : 'off' ) ) . '. Facebook events: ' . ( $s['ads'] ? 'recorded, not sent' : 'off' ) . '. Fastrr and snippets: ' . $f( $s['shop'] ) . '. <a href="' . esc_url( admin_url( 'options-general.php?page=ww-staging' ) ) . '">Change</a></p></div>';
 } );
 add_action( 'admin_menu', function () { add_options_page( 'Staging switches', 'Staging switches', 'manage_options', 'ww-staging', function () {
 	if ( isset( $_POST['ww_s'] ) && check_admin_referer( 'ww_s' ) ) {
 		$p = (array) wp_unslash( $_POST['ww_s'] ); $n = array( 'to' => implode( ', ', array_filter( array_map( fn( $e ) => sanitize_email( trim( $e ) ), explode( ',', $p['to'] ?? '' ) ) ) ), 'ph' => preg_replace( '/[^\d, +]/', '', $p['ph'] ?? '' ) );
-		foreach ( array( 'mail', 'sms', 'pay', 'ads' ) as $k ) $n[ $k ] = empty( $p[ $k ] ) ? 0 : 1;
+		foreach ( array( 'mail', 'sms', 'pay', 'ads', 'shop' ) as $k ) $n[ $k ] = empty( $p[ $k ] ) ? 0 : 1;
 		update_option( 'ww_staging', $n ); echo '<div class="notice notice-success"><p>Saved. It works from the next page you open.</p></div>';
 	} else $n = ww_stg();
 	echo '<div class="wrap"><h1>Staging switches</h1><form method="post">'; wp_nonce_field( 'ww_s' );
-	foreach ( array( 'mail' => 'Emails, to the team only', 'sms' => 'SMS and WhatsApp, to the team only (uses real SMS credits)', 'pay' => 'Razorpay, test keys only', 'ads' => 'Facebook events, recorded but not sent' ) as $k => $l ) echo '<p><label><input type="checkbox" name="ww_s[' . $k . ']" value="1"' . checked( 1, $n[ $k ], false ) . '> ' . $l . '</label></p>';
+	foreach ( array( 'mail' => 'Emails, to the team only', 'sms' => 'SMS and WhatsApp, to the team only (uses real SMS credits)', 'pay' => 'Razorpay, test keys only', 'ads' => 'Facebook events, recorded but not sent', 'shop' => 'Fastrr, code snippets, and Google and Engage 360 events (events are recorded, not sent). Do not finish a Fastrr order here: it can become a real order' ) as $k => $l ) echo '<p><label><input type="checkbox" name="ww_s[' . $k . ']" value="1"' . checked( 1, $n[ $k ], false ) . '> ' . $l . '</label></p>';
 	echo '<p><label>Team emails<br><input class="large-text" name="ww_s[to]" value="' . esc_attr( $n['to'] ) . '"></label></p><p><label>Team mobile numbers, 10 digits, with commas between<br><input class="large-text" name="ww_s[ph]" value="' . esc_attr( $n['ph'] ) . '"></label></p>'; submit_button(); echo '</form></div>';
 } ); } );
 

@@ -15,7 +15,7 @@ function ww_can_ask( $o ) {
 	$d = (int) $o->get_meta( '_ww_delivered' ) ?: ( $o->get_date_completed() ? $o->get_date_completed()->getTimestamp() : 0 );
 	return $d && $d > time() - max( 1, (int) ww_after( 'open' ) ) * DAY_IN_SECONDS;
 }
-foreach ( array( 'completed', 'received' ) as $ww_s ) add_action( "woocommerce_order_status_$ww_s", function ( $id, $o ) { if ( ! $o->get_meta( '_ww_delivered' ) ) { $o->update_meta_data( '_ww_delivered', time() ); $o->save(); } }, 10, 2 );
+foreach ( array( 'completed', 'received' ) as $ww_s ) add_action( "woocommerce_order_status_$ww_s", function ( $id, $o ) { if ( ! $o->get_meta( '_ww_delivered' ) || 'received' === $o->get_status() ) { $o->update_meta_data( '_ww_delivered', time() ); $o->save(); } }, 10, 2 );
 const WW_REQ = array( 'new' => 'We got your request', 'ok' => 'Approved', 'pickup' => 'Pickup booked', 'done' => 'Finished', 'no' => 'Not approved' );
 /** Reasons, from the settings. */
 function ww_why() { return array_filter( array( 'exchange' => ww_after( 'ex' ) ? ww_lines( ww_after( 'whyex' ) ) : array(), 'return' => ww_after( 'ret' ) ? ww_lines( ww_after( 'whyret' ) ) : array() ) ); }

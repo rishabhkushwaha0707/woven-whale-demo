@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.6.3' );
+define( 'WW_VER', '0.7.0' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -24,7 +24,7 @@ add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style( 'ww-fonts', ww_fonts_url(), array(), null );
 	wp_enqueue_style( 'ww', ww_asset( 'ww.css' ), array(), filemtime( WW_DIR . '/assets/ww.css' ) );
 	wp_enqueue_script( 'ww', ww_js_url(), array( 'jquery' ), filemtime( WW_DIR . '/assets/ww.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
-	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'shop' => home_url( '/men/' ), 'checkout' => wc_get_checkout_url(), 'exch' => ww_tok( ww_v( 'rules', 'bag', 'line' ) ) ) );
+	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'shop' => home_url( '/men/' ), 'checkout' => wc_get_checkout_url(), 'exch' => ww_tok( ww_v( 'rules', 'bag', 'line' ) ), 'fr' => ww_fastrr() ? ( wp_scripts()->registered['fastrr-checkout']->src ?? '' ) : '' ) );
 	wp_enqueue_script( 'wc-cart-fragments' );
 	if ( is_front_page() && ww_v( 'bar', 'bar', 'on' ) ) { wp_enqueue_script( 'ww-bar', ww_asset( 'bar.js' ), array(), filemtime( WW_DIR . '/assets/bar.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) ); wp_localize_script( 'ww-bar', 'WWB', ww_bar_data() ); }
 	foreach ( array( 'wc-blocks-style', 'selectWoo', 'select2' ) as $h ) wp_dequeue_style( $h );
@@ -144,6 +144,9 @@ if ( is_admin() ) { require WW_DIR . '/inc/setup.php'; require WW_DIR . '/inc/ad
 require WW_DIR . '/inc/settings-admin.php';
 require WW_DIR . '/inc/seo.php';
 require WW_DIR . '/inc/photo-sizes.php';
+require WW_DIR . '/inc/fastrr.php';
+require WW_DIR . '/inc/track.php';
+require WW_DIR . '/inc/old-code.php';
 
 /** What the top bar shows. */
 function ww_bar_data() {

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Woven Whale staging guard
  * Description: Keeps the newdesign staging copy from messaging customers, charging cards or sending ad data. Does nothing on wovenwhale.com.
- * Version: 1.2.0
+ * Version: 1.3.0
  */
 defined( 'ABSPATH' ) || exit;
 register_activation_hook( __FILE__, function () {

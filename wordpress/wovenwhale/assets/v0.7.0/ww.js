@@ -13,15 +13,36 @@ addEventListener('click',e=>{const T=s=>e.target.closest&&e.target.closest(s);le
   else if(e.target.tagName==='DIALOG')e.target.close()});
 const post=async(ep,o)=>{const f=new FormData;for(const k in o)f.append(k,o[k]);const r=await fetch(WW.ajax.replace('%%endpoint%%',ep),{method:'POST',body:f,credentials:'same-origin'}),t=await r.text();return JSON.parse(t.slice(t.indexOf('{')))};
 const cnt=n=>{const c=$('#count');if(c)c.textContent=n||''};
+/* ---------- GA4: one event each, sent once Google's tag is there ---------- */
+const GA=JSON.parse($('#ww-ga')?.textContent||'{}'),gq=[];let gt=0;
+const ga=(n,d)=>{if(typeof window.gtag==='function'){try{gtag('event',n,d)}catch{}return}gq.push([n,d]);if(!gt){let c=0;gt=setInterval(()=>{if(typeof window.gtag==='function'){clearInterval(gt);gq.splice(0).forEach(x=>ga(...x))}else if(++c>40)clearInterval(gt)},500)}};
+{const card=(c,i)=>({item_id:c.dataset.id||c.dataset.gi,item_name:($('[data-h]',c)?.getAttribute('aria-label')||'').replace(/^Save /,'')||$('b',c)?.textContent,price:+c.dataset.p||undefined,index:i}),LN=GA.list||(document.body.classList.contains('home')?'Homepage':'Product page'),LI=LN.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+ if(GA.item)ga('view_item',{currency:GA.cur,value:GA.item.price,items:[GA.item]});
+ if(GA.list){const l=$$('#shop .lc').filter(c=>c.offsetParent).slice(0,20);if(l.length)ga('view_item_list',{item_list_id:LI,item_list_name:LN,items:l.map(card)})}
+ const S=[['hero_slider','#eh'],['product_gallery','.shots'],['product_summary','.b.first'],['product_grid','#shop'],['related_products','#similar'],['product_tabs','.b.det'],['cart_items','#lines'],['cart_totals','#sum'],['footer','[role=contentinfo]']],sec=e=>S.find(s=>e.closest&&e.closest(s[1]));
+ document.addEventListener('click',e=>{const s=sec(e.target),a=e.target.closest&&e.target.closest('a,button');if(s)ga('section_click',{section_name:s[0],page_path:location.pathname,cta_label:(a?.innerText||'').trim().slice(0,60),link_url:a?.href||''});
+  const c=a&&a.tagName==='A'&&e.target.closest('.lc,[data-gi]');if(c)ga('select_item',{item_list_id:LI,item_list_name:LN,items:[card(c,[...c.parentNode.children].indexOf(c))]})},true);
+ if('IntersectionObserver'in window){const f=[];S.forEach(s=>{const e=$(s[1]);if(e)f.push([e,s[0],e.getBoundingClientRect().top])});f.sort((a,b)=>a[2]-b[2]);const o=new IntersectionObserver(l=>l.forEach(x=>{if(!x.isIntersecting||(x.intersectionRatio<.5&&x.intersectionRect.height<innerHeight*.4))return;const i=f.findIndex(y=>y[0]===x.target);ga('section_view',{section_name:f[i][1],section_order:i+1,page_path:location.pathname});o.unobserve(x.target)}),{threshold:[0,.1,.25,.5]});f.forEach(x=>o.observe(x[0]))}}
 /* add to bag: WooCommerce's own request, so its plugins hear about it */
 const add=async(id,q=1)=>{const j=await post('add_to_cart',{product_id:id,quantity:q});if(j.error||!j.fragments)throw 0;return j};
-const done=j=>{for(const k in j.fragments||{})if(/^#count$/.test(k))$$(k).forEach(e=>e.outerHTML=j.fragments[k]);if(window.jQuery)jQuery(document.body).trigger('added_to_cart',[j.fragments,j.cart_hash])};
+/* The other plugins hear about it the way WooCommerce tells them. "jquery" is emptied so Site Kit does not send a second, empty add_to_cart: we send the full one. */
+const done=j=>{const F=j.fragments||{};for(const k in F)if(/^#count$/.test(k))$$(k).forEach(e=>e.outerHTML=F[k]);else if(k!=='ww-added'&&/facebook/.test(k)&&window.jQuery)jQuery(k).replaceWith(F[k]);
+ let i=null;try{i=JSON.parse(F['ww-added'])}catch{}if(i){const{vid,...x}=i;ga('add_to_cart',{currency:GA.cur,value:x.price*x.quantity,items:[x]});if(window.glaGtagData)ga('add_to_cart',{send_to:'GLA',ecomm_pagetype:'cart',event_category:'ecommerce',items:[{id:'gla_'+vid,name:x.item_name,price:x.price,quantity:x.quantity,category:x.item_category,google_business_vertical:'retail'}],['developer_id.'+glaGtagData.developer_id]:true})}
+ if(window.jQuery){const b=jQuery('<button>').attr({'data-product_id':i?i.item_id:'','data-quantity':i?i.quantity:1});b.jquery='';jQuery(document.body).trigger('added_to_cart',i?[F,j.cart_hash,b]:[F,j.cart_hash])}};
 const busy=(b,v)=>v?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy');
 /* ---------- bag ---------- */
 const B=$('#bag'),offs=j=>{if(j.offers&&$('#ofl'))$('#ofl').outerHTML=j.offers},paint=j=>{$('#bagin').outerHTML=j.html;cnt(j.count);offs(j)};
 const bag=async(op,key='',val='')=>{B.setAttribute('aria-busy','true');try{const j=await post('ww_bag',{op,key,val});paint(j);if(j.msg)toast(j.msg);return j}catch{toast('That did not work. Please try again.')}finally{B.removeAttribute('aria-busy')}};
+/* ---------- Fastrr: opens over the page with the bag, or with one product ---------- */
+const frReady=async()=>{if(!window.HeadlessCheckout?.checkout&&!document.querySelector('script[src*="'+WW.fr.split('?')[0]+'"]')){const s=document.createElement('script');s.src=WW.fr;document.head.append(s)}for(let i=0;i<70;i++){if(window.HeadlessCheckout?.checkout&&window.cart_product_details)return true;await new Promise(r=>setTimeout(r,100))}return false};
+const frWarm=()=>{if(WW.fr)frReady()};
+const pay=async(only,own)=>{const back=()=>own?own():(location.href=WW.checkout);if(!WW.fr||!/^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone))return back();
+ const[ok,j]=await Promise.all([frReady(),post('ww_fr',only?{only}:{}).catch(()=>null)]);if(j?.msg){toast(j.msg);if(!only)bag('get');return}if(!ok||!j?.items)return back();
+ let items;try{items=JSON.parse(cart_product_details(j.items)).order_details.items}catch{return back()}
+ $$('dialog[open]').forEach(d=>{if(d!==B||!cartPg)d.close()});HeadlessCheckout.checkout(null,items,j.code||null);await new Promise(r=>setTimeout(r,1500))};
+B.addEventListener('click',async e=>{const b=e.target.closest('[data-pay]');if(!b||!WW.fr||e.ctrlKey||e.metaKey)return;e.preventDefault();if(b.getAttribute('aria-busy'))return;busy(b,1);try{await pay()}finally{busy(b,0)}});
 const cartPg=!!$('[data-openbag]');if(cartPg)$('#info').replaceChildren(Object.assign(document.createElement('h1'),{className:'vh',textContent:'Your bag'}),B);
-const bagGo=()=>{if(cartPg){if(!B.open)B.show();scrollTo(0,0)}else open(B);return bag('get')};
+const bagGo=()=>{if(cartPg){if(!B.open)B.show();scrollTo(0,0)}else open(B);frWarm();return bag('get')};
 B.addEventListener('change',e=>{const t=e.target;if(t.dataset.bq)bag('qty',t.dataset.bq,t.value);else if(t.dataset.bz)bag('size',t.dataset.bz,t.value)});
 B.addEventListener('click',async e=>{const T=s=>e.target.closest(s);let b;if(b=T('[data-rm]'))bag('rm',b.dataset.rm);else if(b=T('[data-mv]')){if(!wish.includes(+b.dataset.id))heart(+b.dataset.id);bag('rm',b.dataset.mv)}else if(b=T('[data-pm]'))bag('pay','',b.dataset.pm);else if(b=T('[data-cr]'))bag('nocoupon','',b.dataset.cr);
   else if(b=T('#ua')){busy(b,1);try{done(await add($('#uw').value));toast('Added to your bag')}catch{toast('Could not add it.')}bag('get')}});
@@ -163,7 +184,7 @@ const pick=b=>{const v=P.sizes.find(x=>x.id==b.dataset.v);if(!v.in){fit.textCont
 szs.forEach(b=>b.onclick=()=>pick(b));
 $$('.cl button').forEach(b=>b.onclick=()=>{P.colour=b.dataset.c;$$('.cl button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#cnm').textContent=b.textContent;cur=null;fit.textContent='';let g='';szs.forEach(x=>{const v=P.sizes.find(y=>y.id==x.dataset.v);x.hidden=v.c!==P.colour;x.setAttribute('aria-pressed',false);if(!x.hidden)g=v.img||g});const i=$('#gal img');if(g){i.removeAttribute('srcset');i.src=g;i.parentElement.dataset.full=g;gal.scrollTo({left:0})}});
 const need=()=>{if(!P.sizes.length)return P.id;if(cur)return cur.id;fit.textContent='Please choose a size.';const s=$('#szp');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake');s.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});return 0};
-const run=async(b,ids,go)=>{if(ids.includes(0))return;b.setAttribute('aria-busy','true');try{let j;for(const i of ids)j=await add(i);done(j);if(go)location.href=WW.checkout;else bagGo()}catch{toast('Could not add it. It may have just sold out.')}b.removeAttribute('aria-busy')};
+const run=async(b,ids,go)=>{if(ids.includes(0)||b.getAttribute('aria-busy'))return;b.setAttribute('aria-busy','true');try{let j;if(go){await pay(ids[0],async()=>{done(await add(ids[0]));location.href=WW.checkout});b.removeAttribute('aria-busy');return}for(const i of ids)j=await add(i);done(j);bagGo()}catch{toast('Could not add it. It may have just sold out.')}b.removeAttribute('aria-busy')};
 $$('[data-add]').forEach(b=>b.onclick=()=>run(b,[need()]));$$('[data-buy]').forEach(b=>b.onclick=()=>run(b,[need()],true));
 {let w=0;const B=$('#both');$$('.ws button').forEach(b=>b.onclick=()=>{w=+b.dataset.w;$$('.ws button').forEach(x=>x.setAttribute('aria-pressed',x===b))});if(B)B.onclick=()=>{if(!w){toast('Choose a waist size first');return}run(B,[need(),w])}}
 /* floating buttons once the page buttons have gone past */
