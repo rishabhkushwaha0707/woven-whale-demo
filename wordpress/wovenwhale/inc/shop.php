@@ -4,8 +4,8 @@ defined( 'ABSPATH' ) || exit;
 
 /** Craft, kind and colour. The 67 launch products come from products.json; newer ones are read from their categories and name. */
 function ww_tags( WC_Product $p ) {
-	$i = ww_info( $p->get_slug() );
-	if ( isset( $i['cat'] ) ) return array( $i['cat'], $i['kind'], $i['col'], $i['short'] ?? '', $i['sub'] ?? '' );
+	$i = ww_info( $p->get_slug(), $p->get_id() );
+	if ( isset( $i['cat'], $i['kind'], $i['col'] ) ) return array( $i['cat'], $i['kind'], $i['col'], $i['short'] ?? '', $i['sub'] ?? '' );
 	$slugs = wp_get_post_terms( $p->get_id(), 'product_cat', array( 'fields' => 'slugs' ) );
 	$t = strtolower( $p->get_name() . ' ' . implode( ' ', is_array( $slugs ) ? $slugs : array() ) );
 	$cat = '';
@@ -82,13 +82,15 @@ function ww_lcard( $x, $n = 9 ) {
 		$x['in'] ? '<button type="button" class="qa" data-qa="' . $x['id'] . '" aria-label="Add ' . esc_attr( $x['n'] ) . ' to bag">Add</button>' : '', $x['id'], esc_attr( $x['n'] ), ww_icon( WW_HEART ) );
 }
 
+/** The hover photo loads only when a mouse reaches the card, so phones never fetch it. */
+function ww_later( $h ) { return str_replace( array( ' src="', ' srcset="', ' loading="lazy"' ), array( ' data-no-lazy="1" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-s="', ' data-ss="', '' ), $h ); }
 /** Homepage card. */
 function ww_hcard( $x, $row = true, $n = 0 ) {
 	$tag = 'zari' === $x['c'] ? array( 'Festive', 'bg-[#F3E3B5] text-[#6B4A12]' ) : ( $x['nw'] ? array( 'New-In', 'bg-[#23356B] text-white' ) : null );
 	$img = fn( $id, $c ) => wp_get_attachment_image( $id, 'woocommerce_single', false, array( 'alt' => '', 'loading' => 'lazy', 'class' => $c, 'sizes' => '(min-width:1100px) 340px, 76vw' ) );
 	$a = '<div class="relative"><a class="group block rounded-2xl bg-white transition-[box-shadow,transform] duration-500 ' . ( $row ? 'border border-[#EDEAE4] p-2 hover:-translate-y-1 hover:shadow-[0_24px_48px_-24px_rgba(29,27,22,0.25)]' : '' ) . '" href="' . esc_url( $x['u'] ) . '"><div class="relative aspect-[5/7] overflow-hidden rounded-xl bg-[#F2F0EC]">'
 		. $img( $x['i'], 'absolute inset-0 size-full object-cover transition-[opacity,transform] duration-700 ease-out ' . ( $x['i2'] ? 'group-hover:scale-[1.03] group-hover:opacity-0' : '' ) )
-		. ( $x['i2'] ? $img( $x['i2'], 'ww-2nd absolute inset-0 size-full scale-[1.06] object-cover opacity-0 transition-[opacity,transform] duration-700 ease-out group-hover:scale-100 group-hover:opacity-100' ) : '' )
+		. ( $x['i2'] ? ww_later( $img( $x['i2'], 'ww-2nd absolute inset-0 size-full scale-[1.06] object-cover opacity-0 transition-[opacity,transform] duration-700 ease-out group-hover:scale-100 group-hover:opacity-100' ) ) : '' )
 		. ( $tag ? '<span class="absolute left-0 top-3 rounded-r-md px-3 py-1.5 text-[11px] font-medium ' . $tag[1] . '">' . $tag[0] . '</span>' : '' )
 		. ( $x['o'] ? '<span class="absolute bottom-3 left-3 rounded-md bg-white/90 px-2 py-1 text-[11px] font-medium text-[#9A3B1E] backdrop-blur">' . $x['o'] . '% off</span>' : '' )
 		. '</div><div class="flex items-start justify-between gap-3 px-2 pb-2 pt-3.5"><div class="min-w-0"><div class="truncate text-[15px] font-medium text-[#1D1B16]">' . esc_html( $x['n'] ) . '</div><div class="mt-0.5 text-[13px] font-light text-[#6B655E]">' . esc_html( WW_CATS[ $x['c'] ][0] ?? ucfirst( $x['k'] ) ) . '</div></div><div class="shrink-0 text-right"><div class="text-[16px] font-light text-[#1D1B16]">' . ww_rs( $x['p'] ) . '</div>' . ( $x['o'] ? '<div class="text-[12px] font-light text-[#6B655E] line-through">' . ww_rs( $x['m'] ) . '</div>' : '' )

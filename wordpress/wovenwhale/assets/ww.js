@@ -98,6 +98,17 @@ if($('[data-openbag]'))bagGo();if($('[data-openwish]'))wishGo();
   b.onclick=()=>set(m.inert);addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.inert){set(false);b.focus()}});addEventListener('click',e=>{if(!m.inert&&!e.target.closest('#mega,.mgt'))set(false)})}}
 /* footer groups stay open on larger screens */
 {const q=matchMedia('(min-width:768px)'),f=()=>$$('.fd').forEach(d=>d.open=q.matches);f();q.addEventListener('change',f);addEventListener('click',e=>{if(q.matches&&e.target.closest('.fd summary'))e.preventDefault()})}
+/* hover photo, only for a mouse */
+if(matchMedia('(hover:hover)').matches)$$('.ww-2nd').forEach(i=>i.closest('a').addEventListener('pointerenter',()=>{if(!i.dataset.s)return;if(i.dataset.ss)i.srcset=i.dataset.ss;i.src=i.dataset.s;delete i.dataset.s},{once:true}));
+/* email sign-up */
+{const f=$('#enl');if(f)f.onsubmit=async e=>{e.preventDefault();const b=$('button',f);busy(b,1);try{const j=await post('ww_news',{email:f.email.value.trim(),site:f.site.value});toast(j.ok?'Thank you. You are on the list':'Please check the email address');if(j.ok)f.reset()}catch{toast('That did not work. Please try again.')}busy(b,0)}}
+/* workshop films */
+$$('[data-film]').forEach(d=>{const v=$('video',d),b=$('button',d);let stop=calm,seen=false;const face=()=>{b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(stop?'M8 5l11 7-11 7z':'M9 6v12M15 6v12')+'"/></svg>';b.setAttribute('aria-label',stop?'Play':'Pause')},go=()=>{!stop&&seen?v.play().catch(()=>{}):v.pause()};face();b.onclick=()=>{stop=!stop;face();go()};new IntersectionObserver(l=>{seen=l[0].isIntersecting;go()},{threshold:.25}).observe(d)});
+{const st=$('#story');if(st){const C=[['Tied','Small parts of the plain yarn are bound tight with cord.'],['Dyed','The yarn goes into the dye. Under the cord, it stays light.'],['Woven','On the loom, the light parts line up into the pattern.'],['Yours','This is the real cloth. Nothing on it is printed.']],m=$$('#pause>video,#pause>img',st),sg=$$('.seg i',st),pb=$('#pause');let si=0,on=false,play=false,left=0,last=0;
+const icon=()=>{pb.classList.toggle('playing',play);$('span',pb).innerHTML='<svg viewBox="0 0 24 24"><path d="'+(play?'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z':'M8 5l11 7-11 7z')+'"/></svg>';pb.setAttribute('aria-label',play?'Pause':'Play')},run=()=>{m.forEach((v,i)=>{if(v.pause&&(i!==si||!on||!play))v.pause()});const v=m[si];if(on&&play&&v.play)v.play().catch(()=>{})},
+to=i=>{si=(i+4)%4;left=0;m.forEach((v,k)=>v.classList.toggle('show',k===si));const v=m[si];if(v.play&&v.readyState)v.currentTime=0;$('.cap h3',st).textContent=C[si][0]+'.';$('.cap p',st).textContent=C[si][1];sg.forEach((s,k)=>s.style.setProperty('--p',k<si?1:0));run()},
+tick=t=>{if(!on)return;const v=m[si],dt=Math.min(100,t-last);last=t;if(play){let p;if(v.play){p=v.duration?v.currentTime/(v.duration+.6):0;if(v.ended){left+=dt;p=(v.duration+left/1000)/(v.duration+.6)}}else{left+=dt;p=left/4000}sg[si].style.setProperty('--p',Math.min(1,p));if(p>=1){if(si===3){play=false;icon()}to(si+1)}}requestAnimationFrame(tick)};
+new IntersectionObserver(e=>{const w=on;on=e[e.length-1].isIntersecting;run();if(on&&!w){last=performance.now();requestAnimationFrame(tick)}},{threshold:.35}).observe(st);pb.onclick=()=>{play=!play;icon();run()};icon();to(0)}}
 const nav=$('.nav'),pj=$('#ww-p');
 nav.classList.add('on');if(!pj)return;
 const P=JSON.parse(pj.textContent);let cur=null;

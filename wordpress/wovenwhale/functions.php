@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.2.0' );
+define( 'WW_VER', '0.3.0' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -48,10 +48,13 @@ function ww_rs( $n ) { return '₹' . number_format_i18n( (float) $n, fmod( (flo
 function ww_icon( $d ) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . esc_attr( $d ) . '"/></svg>'; }
 
 /** Fabric, care and craft words for a product, from inc/products.json. New products get none and fall back to their own WooCommerce text. */
-function ww_info( $slug ) {
+function ww_info( $slug, $id = 0 ) {
 	static $all = null;
 	if ( null === $all ) $all = json_decode( file_get_contents( WW_DIR . '/inc/products.json' ), true );
-	return $all[ $slug ] ?? array();
+	/* Words typed in the product's "Woven Whale details" box win. */
+	static $own = array();
+	if ( ! isset( $own[ $slug ] ) ) { if ( ! $id ) { $p = get_page_by_path( $slug, OBJECT, 'product' ); $id = $p ? $p->ID : 0; } $m = $id ? get_post_meta( $id, '_ww_info', true ) : ''; $own[ $slug ] = is_array( $m ) ? $m : array(); }
+	return array_merge( $all[ $slug ] ?? array(), $own[ $slug ] );
 }
 
 /** One label for "large", "L" and "l". */
@@ -132,7 +135,27 @@ function ww_rail( $ids ) {
 require WW_DIR . '/inc/bag.php';
 require WW_DIR . '/inc/shop.php';
 require WW_DIR . '/inc/account.php';
-if ( is_admin() ) require WW_DIR . '/inc/setup.php';
+if ( is_admin() ) { require WW_DIR . '/inc/setup.php'; require WW_DIR . '/inc/admin.php'; }
+
+/** Homepage banners: the defaults, changed by Appearance > Homepage banners. */
+function ww_banners() {
+	$d = array(
+		array( 'cls' => 'w-ikat', 'k' => 'The Ikat Edit', 'a' => 'Dyed first.', 'b' => 'Then', 'c' => 'woven.', 'cap' => 'The pattern is dyed into the yarn', 'btn' => 'Shop Now', 'url' => home_url( '/ikat-shirts/' ), 'cat' => 'ikat', 'alt' => 'Man in a light blue ikat shirt and sunglasses, smiling', 'p' => 'n_ikat', 'dt' => 'k_ikat', 'w' => array( 554, 1096 ) ),
+		array( 'cls' => 'w-zari', 'k' => 'Festive Special', 'a' => 'For the', 'b' => 'big', 'c' => 'days.', 'cap' => 'Fine golden lines, woven in', 'btn' => 'Shop Now', 'url' => home_url( '/zari-shirts-kurtas/' ), 'cat' => 'zari', 'alt' => 'Man in a brown zari kurta and white dhoti, smiling', 'p' => 'n_zari', 'dt' => 'k_zari', 'w' => array( 502, 1131 ) ),
+		array( 'cls' => 'w-jam', 'k' => 'The Jamdani Edit', 'a' => 'Small motifs,', 'b' => 'woven', 'c' => 'in.', 'cap' => 'Each motif is woven, not printed', 'btn' => 'Shop Now', 'url' => home_url( '/jamdani-shirts/' ), 'cat' => 'jamdani', 'alt' => 'Man in a dark green jamdani shirt', 'p' => 'n_van', 'dt' => 'k_jam', 'w' => array( 746, 1400 ) ),
+	);
+	$o = (array) get_option( 'ww_banners', array() );
+	foreach ( $d as $k => $b ) { $d[ $k ]['own'] = ! empty( $o[ $k ]['img'] ); foreach ( (array) ( $o[ $k ] ?? array() ) as $f => $v ) if ( '' !== $v ) $d[ $k ][ $f ] = $v; if ( ( $o[ $k ]['url'] ?? '' ) && $o[ $k ]['url'] !== $b['url'] ) $d[ $k ]['cat'] = ''; }
+	return $d;
+}
+/* Footer email sign-up. The list is under Appearance > Email list. */
+add_action( 'wc_ajax_ww_news', function () {
+	$e = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ); // phpcs:ignore
+	if ( ! is_email( $e ) || ! empty( $_POST['site'] ) ) wp_send_json( array( 'ok' => false ) ); // phpcs:ignore
+	$l = (array) get_option( 'ww_news', array() );
+	if ( ! isset( $l[ $e ] ) && count( $l ) < 20000 ) { $l[ $e ] = current_time( 'Y-m-d' ); update_option( 'ww_news', $l, false ); do_action( 'ww_subscribed', $e ); }
+	wp_send_json( array( 'ok' => true ) );
+} );
 
 add_filter( 'template_include', function ( $t ) { return is_checkout() ? WW_DIR . '/checkout.php' : $t; }, 100 );
 
