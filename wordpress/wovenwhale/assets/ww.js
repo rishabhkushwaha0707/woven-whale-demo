@@ -17,9 +17,8 @@ addEventListener('click',e=>{const T=s=>e.target.closest&&e.target.closest(s);le
 /* footer groups stay open on larger screens */
 {const q=matchMedia('(min-width:768px)'),f=()=>$$('.fd').forEach(d=>d.open=q.matches);f();q.addEventListener('change',f);addEventListener('click',e=>{if(q.matches&&e.target.closest('.fd summary'))e.preventDefault()})}
 const nav=$('.nav'),pj=$('#ww-p');
-if(!pj){nav.classList.add('on');return}
+nav.classList.add('on');if(!pj)return;
 const P=JSON.parse(pj.textContent);let cur=null;
-const hd=()=>{const s=$('.shots');nav.classList.toggle('on',!s||s.getBoundingClientRect().bottom<90||innerWidth>=768)};hd();addEventListener('scroll',hd,{passive:true});addEventListener('resize',hd);
 /* photos */
 const gal=$('#gal'),dots=$$('#dots button'),at=()=>Math.round(gal.scrollLeft/gal.clientWidth);
 gal.addEventListener('scroll',()=>{const n=at();dots.forEach((d,i)=>{d.classList.toggle('on',i===n);d.setAttribute('aria-current',i===n)})},{passive:true});
