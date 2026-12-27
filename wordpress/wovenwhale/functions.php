@@ -154,3 +154,12 @@ add_action( 'wp_footer', 'ww_drop_unused', 1 );
 add_action( 'wp_print_footer_scripts', 'ww_drop_unused', 1 );
 /* Small style patches saved in "Custom CSS & JS" were written for the old theme. */
 add_filter( 'option_custom-css-js-tree', fn( $v ) => is_admin() ? $v : array() );
+
+/* Cache plugins delay scripts and photos. The shop's own script, and the first photo on each page, must not wait. */
+const WW_NOW = array( 'data-no-optimize' => '1', 'data-no-defer' => '1' );
+add_filter( 'script_loader_tag', fn( $t, $h ) => in_array( $h, array( 'ww', 'ww-bar', 'jquery-core' ), true ) ? preg_replace( '/<script(?=[^>]*\ssrc=)/', '<script data-no-optimize="1" data-no-defer="1"', $t ) : $t, 99, 2 );
+add_filter( 'wp_inline_script_attributes', fn( $a ) => str_starts_with( (string) ( $a['id'] ?? '' ), 'ww-js' ) ? $a + WW_NOW : $a );
+add_filter( 'wp_get_attachment_image_attributes', function ( $a ) {
+	if ( 'eager' === ( $a['loading'] ?? '' ) ) { $a['data-no-lazy'] = '1'; $a['class'] = trim( ( $a['class'] ?? '' ) . ' skip-lazy' ); }
+	return $a;
+}, 99 );
