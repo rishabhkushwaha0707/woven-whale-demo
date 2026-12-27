@@ -18,3 +18,5 @@ add_action( 'wpseo_add_opengraph_images', function ( $c ) {
 } );
 /* Pages with the names of team members help only attackers. */
 add_action( 'template_redirect', function () { if ( is_author() ) { wp_safe_redirect( home_url( '/' ), 301 ); exit; } }, 1 );
+/* The page is called “Checkout 1” in wp-admin; customers see “Checkout”. */
+add_filter( 'wpseo_title', fn( $t ) => is_checkout() ? preg_replace( '/^Checkout \d+/', 'Checkout', $t ) : $t );

@@ -638,7 +638,7 @@ html{margin-top:0!important}@media(min-width:601px){.admin-bar .nav.nav{top:46px
 #find form{display:flex}#find form input{flex:1}
 .go[aria-busy=true],.buy[aria-busy=true]{opacity:.6;pointer-events:none}
 a.line,a.go,.mu,.eb,#rt,.look a{text-decoration:none}
-@media(max-width:1099px){:is(.single-product,.shop) :is(.ht-ctc,#ht-ctc-chat){display:none!important}}@media(min-width:1100px){.single-product :is(.ht-ctc,#ht-ctc-chat){bottom:78px!important}}
+@media(max-width:1099px){:is(.single-product,.shop,.woocommerce-cart) :is(.ht-ctc,#ht-ctc-chat){display:none!important}}@media(min-width:1100px){.single-product :is(.ht-ctc,#ht-ctc-chat){bottom:78px!important}}
 @media(max-width:782px){body.admin-bar{padding-top:46px}}@media(min-width:783px){body.admin-bar{padding-top:32px}}
 .wmk{display:contents;color:inherit}
 .rail img{height:auto}
