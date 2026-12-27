@@ -25,6 +25,7 @@ function ww_start() {
 	);
 	echo '<div class="wrap"><h1>Woven Whale: where to change what</h1><p style="font-size:14px">Everything on the website can be changed from these places. No code is needed.</p><div class="wwg">';
 	foreach ( $r as $h => $x ) { echo '<div class="card"><h2>' . esc_html( $h ) . '</h2><table>'; foreach ( $x as $l => $v ) echo '<tr><td>' . esc_html( $l ) . '</td><td>' . wp_kses_post( $v ) . '</td></tr>'; echo '</table></div>'; }
+	ww_sizes_card();
 	echo '</div></div><style>.wwg{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;max-width:1300px}.wwg .card{max-width:none;margin:0}.wwg td{padding:7px 12px 7px 0;vertical-align:top;border-top:1px solid #eee;width:50%}.wwg table{width:100%;border-collapse:collapse}</style>';
 }
 

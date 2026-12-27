@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.6.0' );
+define( 'WW_VER', '0.6.1' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -142,6 +142,7 @@ require WW_DIR . '/inc/orders.php';
 if ( is_admin() ) { require WW_DIR . '/inc/setup.php'; require WW_DIR . '/inc/admin.php'; }
 require WW_DIR . '/inc/settings-admin.php';
 require WW_DIR . '/inc/seo.php';
+require WW_DIR . '/inc/photo-sizes.php';
 
 /** What the top bar shows. */
 function ww_bar_data() {
