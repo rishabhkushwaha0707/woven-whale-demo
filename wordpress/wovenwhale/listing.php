@@ -4,12 +4,7 @@ defined( 'ABSPATH' ) || exit;
 $cat = ''; $sort = 'rec'; $title = 'Shop all'; $only = null; $lp = ww_list_page();
 if ( $lp ) { $cat = $lp[0]; $sort = $lp[1] ?: 'rec'; if ( $cat ) $title = WW_CATS[ $cat ][0]; elseif ( ! in_array( get_post_field( 'post_name' ), array( 'men', 'shop', 'shop-full-width' ), true ) ) $title = get_the_title( get_queried_object_id() ); }
 elseif ( is_search() ) {
-	$q = trim( get_search_query( false ) ); $title = 'Results for “' . $q . '”'; $words = array_filter( preg_split( '/\s+/', strtolower( $q ) ) ); $only = array();
-	foreach ( ww_index() as $id => $x ) {
-		$i = ww_info( $x['slug'] ); $hay = strtolower( implode( ' ', array( $x['n'], $x['short'], $x['sub'], $x['c'], WW_CATS[ $x['c'] ][0] ?? '', $x['k'], $x['col'], $i['tag'] ?? '', $i['desc'] ?? '', implode( ' ', array_column( $i['spec'] ?? array(), 1 ) ) ) ) );
-		$ok = true; foreach ( $words as $w ) { $w = strlen( $w ) > 3 ? rtrim( $w, 's' ) : $w; if ( ! str_contains( $hay, $w ) ) { $ok = false; break; } }
-		if ( $ok ) $only[] = $id;
-	}
+	$q = trim( get_search_query( false ) ); $title = 'Results for “' . $q . '”'; $only = array_keys( array_filter( ww_index(), fn( $x ) => ww_match( $q, $x ) ) );
 } elseif ( is_product_taxonomy() ) {
 	$t = get_queried_object(); $title = html_entity_decode( $t->name );
 	$map = array( 'kurthas' => 'kurta', 'kurtas' => 'kurta', 'sale' => 'sale', 'ikat' => 'ikat', 'jamdani' => 'jamdani', 'kalamkari' => 'kalamkari', 'zari-shirts' => 'zari', 'printed-shirt' => 'print', 'linen-pants' => 'trouser', 'trousers' => 'trouser', 'linen-shirts' => 'linen', 'shirts' => 'shirt', 'men' => '', 'mens-clothing' => '' );

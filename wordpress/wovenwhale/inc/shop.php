@@ -130,3 +130,20 @@ add_action( 'wc_ajax_ww_wish', function () {
 	foreach ( $ids as $id ) if ( isset( $x[ $id ] ) ) $h .= ww_lcard( $x[ $id ] );
 	wp_send_json( array( 'ids' => array_values( $ids ), 'html' => $h ) );
 } );
+
+/* ---------- search ---------- */
+/** All the words a product can be found by. */
+function ww_words( $x ) { $c = array( 'hand' => 'cotton handloom south', 'print' => 'printed print', 'trouser' => 'trousers pants' ); return strtolower( html_entity_decode( $x['n'] . ' ' . $x['short'] . ' ' . $x['sub'] . ' ' . $x['col'] . ' ' . $x['c'] . ' ' . ( $c[ $x['c'] ] ?? '' ) . ' ' . $x['k'] . ' ' . ( $c[ $x['k'] ] ?? '' ) ) ); }
+/** Same rules as the panel in ww.js: every word must match, one wrong letter is forgiven. */
+function ww_match( $q, $x ) {
+	$have = preg_split( '/[^a-z0-9]+/', ww_words( $x ), -1, PREG_SPLIT_NO_EMPTY ); $all = ww_words( $x );
+	foreach ( ww_query( $q ) as $w ) { if ( str_contains( $all, $w ) ) continue; $ok = false; if ( strlen( $w ) > 3 ) foreach ( $have as $h ) if ( abs( strlen( $h ) - strlen( $w ) ) < 2 && levenshtein( $h, $w ) < 2 ) { $ok = true; break; } if ( ! $ok ) return false; }
+	return true;
+}
+function ww_query( $q ) { $o = array(); foreach ( preg_split( '/[^a-z0-9]+/', strtolower( $q ), -1, PREG_SPLIT_NO_EMPTY ) as $w ) { if ( in_array( $w, array( 'for', 'men', 'mens', 'man', 'the', 'in', 'and', 'with' ), true ) ) continue; $o[] = strlen( $w ) > 3 && str_ends_with( $w, 's' ) ? substr( $w, 0, -1 ) : $w; } return $o; }
+/** Small product list for the search panel. */
+add_action( 'wc_ajax_ww_find', function () {
+	$o = array(); $x = ww_index(); uasort( $x, fn( $a, $b ) => array( $b['in'], $b['s'] ) <=> array( $a['in'], $a['s'] ) );
+	foreach ( $x as $p ) $o[] = array( html_entity_decode( $p['short'] ), html_entity_decode( $p['sub'] ) . ( $p['in'] ? '' : ', sold out' ), ww_rs( $p['p'] ), $p['u'], (string) wp_get_attachment_image_url( $p['i'], 'woocommerce_gallery_thumbnail' ), ww_words( $p ) );
+	wp_send_json( $o );
+} );
