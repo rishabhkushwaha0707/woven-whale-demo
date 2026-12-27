@@ -8,6 +8,7 @@ echo '<main id="info"' . ( $bag ? ' data-openbag' : '' ) . ( is_page( 'wishlist'
 if ( $bag || is_page( 'wishlist' ) ) echo '<h1>' . ( $bag ? 'Your bag' : 'Wishlist' ) . '</h1><p><button type="button" class="lk" data-open="' . ( $bag ? 'bag' : 'wish' ) . '">Open it again</button></p><p><a class="lk" href="' . ww_url( 'men' ) . '">See all products</a></p>'; // phpcs:ignore
 elseif ( have_posts() ) {
 	if ( is_account_page() ) wc_print_notices();
+	if ( is_wc_endpoint_url( 'lost-password' ) ) echo '<h1>Reset your password</h1>';
 	while ( have_posts() ) { the_post();
 		if ( is_singular() ) { if ( ! $full && ! is_account_page() ) the_title( '<h1>', '</h1>' ); the_content(); }
 		else printf( '<h2><a href="%s">%s</a></h2>', esc_url( get_permalink() ), esc_html( get_the_title() ) );

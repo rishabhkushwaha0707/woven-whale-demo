@@ -3,11 +3,15 @@
 defined( 'ABSPATH' ) || exit;
 
 /* ---------- store rules ---------- */
-const WW_ONLINE_OFF = 5;   // percent off when the customer pays online
-const WW_COD_FEE    = 99;  // added for cash on delivery, on top of any delivery charge
-const WW_FREE_FROM  = 999; // free delivery from this amount
+define( 'WW_ONLINE_OFF', (float) ww_v( 'rules', 'money', 'online' ) ); // percent off when the customer pays online
+define( 'WW_COD_FEE', (float) ww_v( 'rules', 'money', 'cod' ) );        // added for cash on delivery, on top of any delivery charge
 function ww_online( $n ) { return round( $n * ( 100 - WW_ONLINE_OFF ) / 100 ); }
-function ww_coupons() { return array( 'woven10' => array( 10, 1499 ), 'woven15' => array( 15, 2499 ), 'woven20' => array( 20, 3499 ) ); }
+/** The coupons shown to customers: code => [percent, minimum]. Both come from the coupon in Marketing > Coupons. */
+function ww_coupons() {
+	static $r = null; if ( null !== $r ) return $r; $r = array();
+	foreach ( explode( ',', ww_v( 'rules', 'money', 'codes' ) ) as $k ) { $k = wc_format_coupon_code( trim( $k ) ); if ( '' === $k ) continue; $c = new WC_Coupon( $k ); if ( ! $c->get_id() || 'publish' !== $c->get_status() || 'percent' !== $c->get_discount_type() || ( $c->get_date_expires() && $c->get_date_expires()->getTimestamp() < time() ) || ( $c->get_usage_limit() && $c->get_usage_count() >= $c->get_usage_limit() ) ) continue; $r[ $k ] = array( (float) $c->get_amount(), (float) $c->get_minimum_amount() ); }
+	uasort( $r, fn( $a, $b ) => $a[1] <=> $b[1] ); return $r;
+}
 
 function ww_gateways() { return WC()->payment_gateways() ? WC()->payment_gateways()->get_available_payment_gateways() : array(); }
 /** The payment choice so far. Online first, because it saves the customer money. */
@@ -28,13 +32,13 @@ add_action( 'woocommerce_checkout_process', function () { if ( ! empty( $_POST['
 /* 5% off online payment, on what is left after any coupon. */
 add_action( 'woocommerce_cart_calculate_fees', function ( $cart ) {
 	if ( is_admin() && ! wp_doing_ajax() ) return;
-	$m = ww_method(); if ( ! $m || 'cod' === $m ) return;
+	$m = ww_method(); if ( ! $m || 'cod' === $m || WW_ONLINE_OFF <= 0 ) return;
 	$sum = $cart->get_cart_contents_total() + $cart->get_cart_contents_tax();
 	if ( $sum > 0 ) $cart->add_fee( 'Paid online, ' . WW_ONLINE_OFF . '% off', -round( $sum * WW_ONLINE_OFF / 100 ), false );
 }, 5 );
 /* Cash on delivery fee. Skipped if a plugin has already added one. */
 add_action( 'woocommerce_cart_calculate_fees', function ( $cart ) {
-	if ( ( is_admin() && ! wp_doing_ajax() ) || 'cod' !== ww_method() || $cart->is_empty() ) return;
+	if ( ( is_admin() && ! wp_doing_ajax() ) || 'cod' !== ww_method() || $cart->is_empty() || WW_COD_FEE <= 0 ) return;
 	foreach ( $cart->get_fees() as $f ) if ( $f->amount > 0 && preg_match( '/cod|cash/i', $f->name ) ) return;
 	$cart->add_fee( 'Cash on delivery fee', WW_COD_FEE, false );
 }, 9999 );
@@ -81,7 +85,7 @@ function ww_bag() {
 	$back = '<button type="button" class="ic" data-x aria-label="Back">' . ww_icon( 'M15 5l-7 7 7 7' ) . '</button>';
 	ob_start(); ?>
 <div id="bagin"><header class="pgh"><?php echo $back; ?><h2 id="bag-t">Bag</h2><?php if ( ! $c->is_empty() ) : ?><p class="steps2"><span class="on">Bag</span><i></i><span>Address and payment</span></p><?php endif; ?><button type="button" class="ic hh" data-open="wish" aria-label="Wishlist"><?php echo ww_icon( WW_HEART ); ?></button></header>
-<?php if ( $c->is_empty() ) : ?><div class="pgg"><div class="pgm"><div id="empty"><svg class="whale" viewBox="0 0 1000 1142" aria-hidden="true"><use href="#whale"></use></svg><h3>Your bag is empty</h3><p>Pick a cloth you like to start.</p><nav class="emc" aria-label="Shop by cloth"><?php foreach ( array( 'ikat', 'jamdani', 'zari', 'linen' ) as $q ) { $i = null; foreach ( $x as $y ) if ( $y['c'] === $q && $y['in'] ) { $i = $y; break; } if ( $i ) printf( '<a href="%s">%s<b>%s</b></a>', ww_url( array( 'ikat' => 'ikat-shirts', 'jamdani' => 'jamdani-shirts', 'zari' => 'zari-shirts-kurtas', 'linen' => 'men/linen-shirts-for-men' )[ $q ] ), wp_get_attachment_image( $i['i'], 'woocommerce_thumbnail', false, array( 'alt' => '' ) ), esc_html( ucfirst( $q ) ) ); } ?></nav><a class="go" href="<?php echo ww_url( 'men' ); ?>">See all products</a><button type="button" class="lk" data-open="wish">Open your wishlist</button></div></div></div></div><?php return ob_get_clean(); endif;
+<?php if ( $c->is_empty() ) : ?><div class="pgg"><div class="pgm"><div id="empty"><svg class="whale" viewBox="0 0 1000 1142" aria-hidden="true"><use href="#whale"></use></svg><h3><?php echo ww_t( ww_v( 'rules', 'bag', 'title' ) ); ?></h3><p><?php echo ww_t( ww_v( 'rules', 'bag', 'text' ) ); ?></p><nav class="emc" aria-label="Shop by cloth"><?php $ec = 0; foreach ( ww_crafts() as $q => $cc ) { if ( $ec > 3 ) break; $i = null; foreach ( $x as $y ) if ( $y['c'] === $q && $y['in'] ) { $i = $y; break; } if ( $i && ++$ec ) printf( '<a href="%s">%s<b>%s</b></a>', ww_link( $cc[2] ), wp_get_attachment_image( $i['i'], 'woocommerce_thumbnail', false, array( 'alt' => '' ) ), esc_html( $cc[0] ) ); } ?></nav><a class="go" href="<?php echo ww_url( 'men' ); ?>">See all products</a><button type="button" class="lk" data-open="wish">Open your wishlist</button></div></div></div></div><?php return ob_get_clean(); endif;
 	$s = ww_sums(); $sv = ww_saved( $s ); $m = ww_method(); $g = ww_gateways(); $on = array_key_first( array_filter( $g, fn( $k ) => 'cod' !== $k, ARRAY_FILTER_USE_KEY ) );
 	$svb = $sv ? '<p class="sv">' . ww_icon( 'M20 12l-8 8-8-8V4h8z M8 8h.01' ) . '<span>You’re saving <strong>' . ww_rs( $sv ) . '</strong> on this order</span></p>' : ''; ?>
 <div class="pgg"><div class="pgm"><?php echo $svb; ?><ul id="lines"><?php foreach ( $c->get_cart() as $key => $it ) :
@@ -90,12 +94,12 @@ function ww_bag() {
 		$par = wc_get_product( $pid ); $col = ''; foreach ( (array) $it['variation'] as $k => $v ) if ( false !== stripos( $k, 'colo' ) ) $col = $v;
 		$z = $it['variation_id'] ? array_filter( ww_sizes( $par ), fn( $q ) => ( $q['in'] || $q['id'] === $it['variation_id'] ) && $q['c'] === $col ) : array(); $nm = $par->get_name(); ?>
 <li class="tl"><a href="<?php echo esc_url( ww_cart_urlish( $p ) ); ?>"><?php echo $p->get_image( 'woocommerce_thumbnail', array( 'alt' => '' ) ); ?></a><div><b><?php echo esc_html( $nm ); ?></b><?php if ( $col ) echo '<small class="soft">' . esc_html( ucwords( str_replace( '-', ' ', $col ) ) ) . '</small>'; ?><p class="pr"><strong><?php echo ww_rs( $n ); ?></strong><?php if ( $r > $n ) echo ' <s>' . ww_rs( $r ) . '</s> <em>' . round( 100 - $n / $r * 100 ) . '% off</em>'; ?></p><div class="sel"><?php if ( $z ) : ?><label>Size<select data-bz="<?php echo esc_attr( $key ); ?>"><?php foreach ( $z as $q ) printf( '<option value="%d"%s>%s</option>', $q['id'], selected( $q['id'], $it['variation_id'], false ), esc_html( $q['s'] ) ); ?></select></label><?php endif; ?><label>Qty<select data-bq="<?php echo esc_attr( $key ); ?>"><?php for ( $k = 1; $k <= $max; $k++ ) echo '<option' . selected( $k, $it['quantity'], false ) . ">$k</option>"; ?></select></label></div></div><p class="ac"><button type="button" data-mv="<?php echo esc_attr( $key ); ?>" data-id="<?php echo (int) $pid; ?>">Move to wishlist</button><button type="button" data-rm="<?php echo esc_attr( $key ); ?>">Remove</button></p></li><?php endforeach; ?></ul>
-<?php $in = array_column( $c->get_cart(), 'product_id' ); $t = null; foreach ( $x as $q ) if ( 'natural-ivory-linen-trousers' === $q['slug'] ) $t = $q;
-	if ( $t && $t['in'] && ! in_array( $t['id'], $in, true ) ) : ?><section class="tl" id="ups" aria-label="Complete the look"><h3>Complete the look</h3><div class="up"><?php echo wp_get_attachment_image( $t['i'], 'woocommerce_thumbnail', false, array( 'alt' => '' ) ); ?><div><b><?php echo esc_html( $t['n'] ); ?></b><p class="pr"><strong><?php echo ww_rs( $t['p'] ); ?></strong><?php if ( $t['o'] ) echo ' <s>' . ww_rs( $t['m'] ) . '</s> <em>' . $t['o'] . '% off</em>'; ?></p><div class="sel"><label>Waist<select id="uw"><?php foreach ( $t['z'] as $q ) if ( $q[2] && in_array( $q[3], array( '', 'natural-ivory' ), true ) ) echo '<option value="' . (int) $q[0] . '">' . esc_html( $q[1] ) . '</option>'; ?></select></label><button type="button" id="ua">Add</button></div></div></div></section><?php endif; ?></div>
+<?php $in = array_column( $c->get_cart(), 'product_id' ); $ws = ww_s( 'product', 'wear' ); $wp = $ws['bag'] ? ww_product_by( $ws['pid'] ) : null; $t = $wp ? ( $x[ $wp->get_id() ] ?? null ) : null; $wz = $t ? ww_wear_sizes( $wp ) : array();
+	if ( $t && $wz && ! in_array( $t['id'], $in, true ) ) : ?><section class="tl" id="ups" aria-label="<?php echo esc_attr( ww_tok( $ws['title'] ) ); ?>"><h3><?php echo ww_t( $ws['title'] ); ?></h3><div class="up"><?php echo wp_get_attachment_image( $t['i'], 'woocommerce_thumbnail', false, array( 'alt' => '' ) ); ?><div><b><?php echo esc_html( $t['n'] ); ?></b><p class="pr"><strong><?php echo ww_rs( $t['p'] ); ?></strong><?php if ( $t['o'] ) echo ' <s>' . ww_rs( $t['m'] ) . '</s> <em>' . $t['o'] . '% off</em>'; ?></p><div class="sel"><label><?php echo is_numeric( $wz[0]['s'] ) ? 'Waist' : 'Size'; ?><select id="uw"><?php foreach ( $wz as $q ) echo '<option value="' . (int) $q['id'] . '">' . esc_html( $q['s'] ) . '</option>'; ?></select></label><button type="button" id="ua">Add</button></div></div></div></section><?php endif; ?></div>
 <div class="pgs" id="sum"><?php echo ww_coupon_box( $s ); if ( $on && isset( $g['cod'] ) ) : ?>
-<section class="tl"><h3>Payment</h3><div class="pay" role="group" aria-label="Payment"><button type="button" data-pm="<?php echo esc_attr( $on ); ?>" aria-pressed="<?php echo 'cod' !== $m ? 'true' : 'false'; ?>"><b>Pay online</b><span>Save <?php echo ww_rs( round( ( $s['now'] - $s['cp'] ) * WW_ONLINE_OFF / 100 ) ); ?></span></button><button type="button" data-pm="cod" aria-pressed="<?php echo 'cod' === $m ? 'true' : 'false'; ?>"><b>Cash on delivery</b>₹<?php echo WW_COD_FEE; ?> fee</button></div></section><?php endif; ?>
+<section class="tl"><h3>Payment</h3><div class="pay" role="group" aria-label="Payment"><button type="button" data-pm="<?php echo esc_attr( $on ); ?>" aria-pressed="<?php echo 'cod' !== $m ? 'true' : 'false'; ?>"><b>Pay online</b><?php if ( WW_ONLINE_OFF > 0 ) echo '<span>Save ' . ww_rs( round( ( $s['now'] - $s['cp'] ) * WW_ONLINE_OFF / 100 ) ) . '</span>'; ?></button><button type="button" data-pm="cod" aria-pressed="<?php echo 'cod' === $m ? 'true' : 'false'; ?>"><b>Cash on delivery</b><?php echo WW_COD_FEE > 0 ? ww_rs( WW_COD_FEE ) . ' fee' : 'No extra fee'; ?></button></div></section><?php endif; ?>
 <section class="tl" id="pd"><h3>Price details (<?php echo (int) $s['n'] . ( 1 === $s['n'] ? ' item' : ' items' ); ?>)</h3><?php echo ww_price_rows( $s, true ); ?></section>
-<p class="soft fine"><button type="button" data-open="exch">Exchange in 3 days, courier cost shared</button></p>
+<p class="soft fine"><button type="button" data-open="exch"><?php echo ww_t( ww_v( 'rules', 'bag', 'line' ) ); ?></button></p>
 <div class="pgf"><p><strong><?php echo ww_rs( $s['tot'] ); ?></strong><span id="sav"><?php echo (int) $s['n'] . ( 1 === $s['n'] ? ' item' : ' items' ); ?></span></p><a class="go" href="<?php echo esc_url( wc_get_checkout_url() ); ?>">Continue</a></div></div></div></div>
 	<?php return ob_get_clean();
 }
@@ -122,7 +126,7 @@ function ww_offer_list() {
 }
 function ww_offers() { ?>
 <dialog id="off" aria-labelledby="off-t"><div><div class="grab"></div><div class="dh"><h2 id="off-t"><span class="fw">Offers</span> and coupons</h2><button type="button" class="ic" data-x aria-label="Close"><?php echo ww_icon( 'M6 6l12 12M18 6L6 18' ); ?></button></div>
-<form class="pin" id="ocf"><input id="ocode" placeholder="Type a coupon code" aria-label="Coupon code" autocapitalize="characters" autocomplete="off"><button>Apply</button></form><p id="oe" role="alert"></p><?php echo ww_offer_list(); // phpcs:ignore ?><div class="cpto"><?php echo ww_icon( 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l2.8 2.8L16 9.6' ); ?><p><b><?php echo WW_ONLINE_OFF; ?>% off when you pay online</b><small>Taken off by itself, on top of your coupon.</small></p></div><p class="soft cptf">One coupon per order.</p></div></dialog>
+<form class="pin" id="ocf"><input id="ocode" placeholder="Type a coupon code" aria-label="Coupon code" autocapitalize="characters" autocomplete="off"><button>Apply</button></form><p id="oe" role="alert"></p><?php echo ww_offer_list(); // phpcs:ignore ?><?php if ( WW_ONLINE_OFF > 0 ) : ?><div class="cpto"><?php echo ww_icon( 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l2.8 2.8L16 9.6' ); ?><p><b><?php echo WW_ONLINE_OFF; ?>% off when you pay online</b><small>Taken off by itself, on top of your coupon.</small></p></div><?php endif; ?><p class="soft cptf">One coupon per order.</p></div></dialog>
 <?php }
 
 /* One request for every bag action. Adding is WooCommerce's own request. */

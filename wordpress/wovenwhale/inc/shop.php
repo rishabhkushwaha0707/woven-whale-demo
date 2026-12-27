@@ -9,10 +9,10 @@ function ww_tags( WC_Product $p ) {
 	$slugs = wp_get_post_terms( $p->get_id(), 'product_cat', array( 'fields' => 'slugs' ) );
 	$t = strtolower( $p->get_name() . ' ' . implode( ' ', is_array( $slugs ) ? $slugs : array() ) );
 	$cat = '';
-	foreach ( array( 'zari' => 'zari', 'ikat' => 'ikat', 'jamdani' => 'jamdani', 'kalamkari' => 'kalamkari', 'linen' => 'linen', 'print' => 'print', 'cotton' => 'hand', 'handloom' => 'hand' ) as $w => $c ) if ( str_contains( $t, $w ) ) { $cat = $c; break; }
+	foreach ( ww_crafts() as $k => $c ) foreach ( array_filter( array_map( 'trim', explode( ',', strtolower( $c[0] . ',' . $k . ',' . str_replace( ' ', ',', $c[3] ) ) ) ) ) as $w ) if ( 'hand' !== $w && 'south' !== $w && preg_match( '/\b' . preg_quote( $w, '/' ) . '/', $t ) ) { $cat = $k; break 2; }
 	$kind = str_contains( $t, 'kurt' ) ? 'kurta' : ( preg_match( '/trouser|pant/', $t ) ? 'trouser' : 'shirt' );
-	$col = '';
-	foreach ( array( 'blue' => 'blue|indigo|sky|navy', 'green' => 'green|olive|sage|mint', 'red' => 'red|wine|maroon|ruby|crimson|merlot', 'pink' => 'pink|rose|peach', 'brown' => 'brown|cocoa|mocha|toffee', 'black' => 'black|onyx', 'grey' => 'grey|charcoal|ash', 'beige' => 'beige|sand|mustard|taupe', 'white' => 'white|ivory|cream' ) as $c => $re ) if ( preg_match( "/$re/", $t ) ) { $col = $c; break; }
+	$col = ''; $nm = strtolower( $p->get_name() );
+	foreach ( ww_colours() as $k => $c ) foreach ( array_filter( array_map( 'trim', explode( ',', strtolower( $c[2] ) ) ) ) as $w ) if ( str_contains( $nm, $w ) ) { $col = $k; break 2; }
 	return array( $cat, $kind, $col, '', '' );
 }
 
@@ -32,8 +32,8 @@ function ww_index() {
 		$g = $p->get_gallery_image_ids(); $d = $p->get_date_created();
 		$x[ $p->get_id() ] = array(
 			'id' => $p->get_id(), 'slug' => $p->get_slug(), 'n' => $p->get_name(), 'u' => $p->get_permalink(), 'p' => $n, 'm' => $m, 'o' => $o, 'in' => ww_can( $p ),
-			'i' => (int) $p->get_image_id(), 'i2' => (int) ( $g[0] ?? 0 ), 'c' => $cat, 'k' => $kind, 'col' => $col, 'short' => $short ?: $p->get_name(), 'sub' => $sub ?: ucfirst( trim( ( WW_CATS[ $cat ][0] ?? '' ) . ' ' . $kind ) ),
-			'd' => $d ? $d->getTimestamp() : 0, 's' => (int) $p->get_total_sales(), 'nw' => $d && $d->getTimestamp() > time() - 60 * DAY_IN_SECONDS, 'sale' => has_term( 'sale', 'product_cat', $p->get_id() ),
+			'i' => (int) $p->get_image_id(), 'i2' => (int) ( $g[0] ?? 0 ), 'c' => $cat, 'k' => $kind, 'col' => $col, 'short' => $short ?: $p->get_name(), 'sub' => $sub ?: ucfirst( trim( ( ww_cats()[ $cat ][0] ?? '' ) . ' ' . $kind ) ),
+			'd' => $d ? $d->getTimestamp() : 0, 's' => (int) $p->get_total_sales(), 'nw' => $d && $d->getTimestamp() > time() - (int) ww_v( 'shop', 'list', 'new' ) * DAY_IN_SECONDS, 'sale' => has_term( 'sale', 'product_cat', $p->get_id() ),
 			'r' => $p->get_review_count() ? array( round( (float) $p->get_average_rating(), 1 ), $p->get_review_count() ) : null,
 			'z' => array_map( fn( $z ) => array( $z['id'], $z['s'], $z['in'] ? 1 : 0, $z['c'] ), ww_sizes( $p ) ),
 		);
@@ -42,12 +42,6 @@ function ww_index() {
 	return $x;
 }
 
-/** cat => [name, picture, page, kicker] */
-const WW_CATS = array(
-	'shirt' => array( 'Shirts', '', 'men' ), 'ikat' => array( 'Ikat', 'f_ikat', 'ikat-shirts' ), 'jamdani' => array( 'Jamdani', 'f_jamdani', 'jamdani-shirts' ), 'kalamkari' => array( 'Kalamkari', 'f_kalamkari', 'kalamkari-shirts' ),
-	'zari' => array( 'Zari', 'f_zari', 'zari-shirts-kurtas' ), 'hand' => array( 'Cotton', 'f_hand', 'south-cotton-shirts' ), 'linen' => array( 'Linen', 'f_linen', 'men/linen-shirts-for-men' ), 'print' => array( 'Printed', 'f_print', 'printed-shirts' ),
-	'kurta' => array( 'Kurtas', 'f_kurta', 'product-category/men/kurthas' ), 'trouser' => array( 'Trousers', 'f_trouser', 'linen-pants' ), 'sale' => array( 'Clearance', '', 'product-category/sale' ),
-);
 function ww_in_cat( $x, $c ) {
 	if ( '' === $c ) return true;
 	if ( 'sale' === $c ) return $x['sale'];
@@ -55,11 +49,12 @@ function ww_in_cat( $x, $c ) {
 }
 
 /** WordPress pages that show the listing, and what they start with. */
-const WW_LIST_PAGES = array( 'men' => '', 'shop' => '', 'shop-full-width' => '', 'essentials' => '', 'premium-edit' => '|high', 'new-arrivals' => '|new', 'best-sellers' => '|best', 'ikat-shirts' => 'ikat', 'jamdani-shirts' => 'jamdani', 'kalamkari-shirts' => 'kalamkari', 'zari-shirts-kurtas' => 'zari', 'linen-shirts-for-men' => 'linen', 'south-cotton-shirts' => 'hand', 'printed-shirts' => 'print', 'linen-pants' => 'trouser' );
+const WW_LIST_PAGES = array( 'men' => '', 'shop' => '', 'shop-full-width' => '', 'essentials' => '', 'premium-edit' => '|high', 'new-arrivals' => '|new', 'best-sellers' => '|best' );
 function ww_list_page() {
 	if ( ! is_page() ) return null;
-	$s = get_post_field( 'post_name', get_queried_object_id() );
-	return isset( WW_LIST_PAGES[ $s ] ) ? explode( '|', WW_LIST_PAGES[ $s ] . '|' ) : null;
+	$id = get_queried_object_id(); $s = get_post_field( 'post_name', $id );
+	if ( isset( WW_LIST_PAGES[ $s ] ) ) return explode( '|', WW_LIST_PAGES[ $s ] . '|' );
+	$c = ww_cat_of( '/' . get_page_uri( $id ) . '/' ); return $c ? array( $c, '' ) : null;
 }
 function ww_is_list() { return is_shop() || is_product_taxonomy() || ( is_search() && 'product' === get_query_var( 'post_type' ) ) || null !== ww_list_page(); }
 
@@ -75,10 +70,10 @@ const WW_HEART = 'M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 
 function ww_lcard( $x, $n = 9 ) {
 	$pr = '<strong>' . ww_rs( $x['p'] ) . '</strong>' . ( $x['o'] ? '<s>' . ww_rs( $x['m'] ) . '</s><em>' . $x['o'] . '% off</em>' : '' );
 	$star = $x['r'] ? '<span class="rt0"><span class="vh">Rated </span>' . number_format( $x['r'][0], 1 ) . ww_icon( 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.200l1.100-6.200L3 9.600l6.200-.9z' ) . '<small>' . (int) $x['r'][1] . '</small></span>' : '';
-	return sprintf( '<article class="lc" data-id="%d" data-c="%s" data-k="%s" data-col="%s" data-p="%s" data-o="%d" data-d="%d" data-s="%d" data-in="%d" data-sale="%d" data-z="%s"><a href="%s"><span class="im">%s%s%s</span><span class="tx"><b>%s</b><small>%s</small><span class="pr">%s</span></span></a><div class="ft"><span class="on5"><strong>%s</strong> online</span>%s</div><button type="button" class="hb" data-h="%d" aria-pressed="false" aria-label="Save %s">%s</button></article>',
+	return sprintf( '<article class="lc" data-id="%d" data-c="%s" data-k="%s" data-col="%s" data-p="%s" data-o="%d" data-d="%d" data-s="%d" data-in="%d" data-sale="%d" data-z="%s"><a href="%s"><span class="im">%s%s%s</span><span class="tx"><b>%s</b><small>%s</small><span class="pr">%s</span></span></a><div class="ft">%s%s</div><button type="button" class="hb" data-h="%d" aria-pressed="false" aria-label="Save %s">%s</button></article>',
 		$x['id'], esc_attr( $x['c'] ), esc_attr( $x['k'] ), esc_attr( $x['col'] ), esc_attr( $x['p'] ), $x['o'], $x['d'], $x['s'], $x['in'], $x['sale'], esc_attr( wp_json_encode( $x['z'] ) ), esc_url( $x['u'] ),
 		wp_get_attachment_image( $x['i'], 'woocommerce_single', false, array( 'alt' => '', 'loading' => $n < 2 ? 'eager' : 'lazy', 'sizes' => '(min-width:1100px) 300px, (min-width:768px) 32vw, 48vw' ) ),
-		! $x['in'] ? '<span class="ot">Sold out</span>' : ( $x['nw'] ? '<span class="ot">New</span>' : '' ), $star, esc_html( $x['short'] ), esc_html( $x['sub'] ), $pr, ww_rs( ww_online( $x['p'] ) ),
+		! $x['in'] ? '<span class="ot">' . ww_t( ww_v( 'product', 'words', 'out' ) ) . '</span>' : ( $x['nw'] ? '<span class="ot">' . ww_t( ww_v( 'shop', 'list', 'newl' ) ) . '</span>' : '' ), $star, esc_html( $x['short'] ), esc_html( $x['sub'] ), $pr, WW_ONLINE_OFF > 0 ? '<span class="on5"><strong>' . ww_rs( ww_online( $x['p'] ) ) . '</strong> online</span>' : '<span class="on5"></span>',
 		$x['in'] ? '<button type="button" class="qa" data-qa="' . $x['id'] . '" aria-label="Add ' . esc_attr( $x['n'] ) . ' to bag">Add</button>' : '', $x['id'], esc_attr( $x['n'] ), ww_icon( WW_HEART ) );
 }
 
@@ -86,14 +81,14 @@ function ww_lcard( $x, $n = 9 ) {
 function ww_later( $h ) { return str_replace( array( ' src="', ' srcset="', ' loading="lazy"' ), array( ' data-no-lazy="1" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-s="', ' data-ss="', '' ), $h ); }
 /** Homepage card. */
 function ww_hcard( $x, $row = true, $n = 0 ) {
-	$tag = 'zari' === $x['c'] ? array( 'Festive', 'bg-[#F3E3B5] text-[#6B4A12]' ) : ( $x['nw'] ? array( 'New-In', 'bg-[#23356B] text-white' ) : null );
+	$tag = 'zari' === $x['c'] ? array( ww_t( ww_v( 'shop', 'list', 'fest' ) ), 'bg-[#F3E3B5] text-[#6B4A12]' ) : ( $x['nw'] ? array( ww_t( ww_v( 'shop', 'list', 'newl' ) ), 'bg-[#23356B] text-white' ) : null );
 	$img = fn( $id, $c ) => wp_get_attachment_image( $id, 'woocommerce_single', false, array( 'alt' => '', 'loading' => 'lazy', 'class' => $c, 'sizes' => '(min-width:1100px) 340px, 76vw' ) );
 	$a = '<div class="relative"><a class="group block rounded-2xl bg-white transition-[box-shadow,transform] duration-500 ' . ( $row ? 'border border-[#EDEAE4] p-2 hover:-translate-y-1 hover:shadow-[0_24px_48px_-24px_rgba(29,27,22,0.25)]' : '' ) . '" href="' . esc_url( $x['u'] ) . '"><div class="relative aspect-[5/7] overflow-hidden rounded-xl bg-[#F2F0EC]">'
 		. $img( $x['i'], 'absolute inset-0 size-full object-cover transition-[opacity,transform] duration-700 ease-out ' . ( $x['i2'] ? 'group-hover:scale-[1.03] group-hover:opacity-0' : '' ) )
 		. ( $x['i2'] ? ww_later( $img( $x['i2'], 'ww-2nd absolute inset-0 size-full scale-[1.06] object-cover opacity-0 transition-[opacity,transform] duration-700 ease-out group-hover:scale-100 group-hover:opacity-100' ) ) : '' )
-		. ( $tag ? '<span class="absolute left-0 top-3 rounded-r-md px-3 py-1.5 text-[11px] font-medium ' . $tag[1] . '">' . $tag[0] . '</span>' : '' )
+		. ( $tag && $tag[0] ? '<span class="absolute left-0 top-3 rounded-r-md px-3 py-1.5 text-[11px] font-medium ' . $tag[1] . '">' . $tag[0] . '</span>' : '' )
 		. ( $x['o'] ? '<span class="absolute bottom-3 left-3 rounded-md bg-white/90 px-2 py-1 text-[11px] font-medium text-[#9A3B1E] backdrop-blur">' . $x['o'] . '% off</span>' : '' )
-		. '</div><div class="flex items-start justify-between gap-3 px-2 pb-2 pt-3.5"><div class="min-w-0"><div class="truncate text-[15px] font-medium text-[#1D1B16]">' . esc_html( $x['n'] ) . '</div><div class="mt-0.5 text-[13px] font-light text-[#6B655E]">' . esc_html( WW_CATS[ $x['c'] ][0] ?? ucfirst( $x['k'] ) ) . '</div></div><div class="shrink-0 text-right"><div class="text-[16px] font-light text-[#1D1B16]">' . ww_rs( $x['p'] ) . '</div>' . ( $x['o'] ? '<div class="text-[12px] font-light text-[#6B655E] line-through">' . ww_rs( $x['m'] ) . '</div>' : '' )
+		. '</div><div class="flex items-start justify-between gap-3 px-2 pb-2 pt-3.5"><div class="min-w-0"><div class="truncate text-[15px] font-medium text-[#1D1B16]">' . esc_html( $x['n'] ) . '</div><div class="mt-0.5 text-[13px] font-light text-[#6B655E]">' . esc_html( ww_cats()[ $x['c'] ][0] ?? ucfirst( $x['k'] ) ) . '</div></div><div class="shrink-0 text-right"><div class="text-[16px] font-light text-[#1D1B16]">' . ww_rs( $x['p'] ) . '</div>' . ( $x['o'] ? '<div class="text-[12px] font-light text-[#6B655E] line-through">' . ww_rs( $x['m'] ) . '</div>' : '' )
 		. '</div></div></a><button type="button" data-h="' . $x['id'] . '" aria-pressed="false" aria-label="Save ' . esc_attr( $x['n'] ) . '" class="ehb absolute ' . ( $row ? 'right-5 top-5' : 'right-3 top-3' ) . ' grid size-9 place-items-center rounded-md bg-white/90 backdrop-blur transition-transform duration-200 hover:scale-110"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="size-[18px] text-[#1D1B16]"><path d="' . WW_HEART . '"/></svg></button></div>';
 	return $row ? '<div class="reveal w-[76vw] shrink-0 snap-start sm:w-[44vw] md:w-[32vw] lg:w-[25vw] xl:w-[22vw] 2xl:w-[340px]" style="transition-delay:' . min( $n * 90, 360 ) . 'ms">' . $a . '</div>' : $a;
 }
@@ -133,7 +128,7 @@ add_action( 'wc_ajax_ww_wish', function () {
 
 /* ---------- search ---------- */
 /** All the words a product can be found by. */
-function ww_words( $x ) { $c = array( 'hand' => 'cotton handloom south', 'print' => 'printed print', 'trouser' => 'trousers pants' ); return strtolower( html_entity_decode( $x['n'] . ' ' . $x['short'] . ' ' . $x['sub'] . ' ' . $x['col'] . ' ' . $x['c'] . ' ' . ( $c[ $x['c'] ] ?? '' ) . ' ' . $x['k'] . ' ' . ( $c[ $x['k'] ] ?? '' ) ) ); }
+function ww_words( $x ) { $c = ww_cats(); $w = fn( $k ) => $k . ' ' . ( $c[ $k ][0] ?? '' ) . ' ' . ( $c[ $k ][3] ?? '' ); return strtolower( html_entity_decode( $x['n'] . ' ' . $x['short'] . ' ' . $x['sub'] . ' ' . $x['col'] . ' ' . $w( $x['c'] ) . ' ' . $w( $x['k'] ) ) ); }
 /** Same rules as the panel in ww.js: every word must match, one wrong letter is forgiven. */
 function ww_match( $q, $x ) {
 	$have = preg_split( '/[^a-z0-9]+/', ww_words( $x ), -1, PREG_SPLIT_NO_EMPTY ); $all = ww_words( $x );
@@ -147,3 +142,12 @@ add_action( 'wc_ajax_ww_find', function () {
 	foreach ( $x as $p ) $o[] = array( html_entity_decode( $p['short'] ), html_entity_decode( $p['sub'] ) . ( $p['in'] ? '' : ', sold out' ), ww_rs( $p['p'] ), $p['u'], (string) wp_get_attachment_image_url( $p['i'], 'woocommerce_gallery_thumbnail' ), ww_words( $p ) );
 	wp_send_json( $o );
 } );
+
+/** [ww_crafts skip="ikat"]: the craft pictures on story pages. They come from Woven Whale > Shop and categories > Crafts. */
+add_shortcode( 'ww_crafts', function ( $a ) {
+	$a = shortcode_atts( array( 'skip' => '' ), $a ); $o = '';
+	foreach ( ww_v( 'shop', 'cats', 'rows' ) as $r ) if ( $r['story'] && $r['pic'] && $r['key'] !== $a['skip'] ) $o .= '<a href="' . ww_link( $r['story'] ) . '">' . ww_img( $r['pic'], 'loading="lazy"' ) . '<b>' . ww_t( $r['label'] ) . '</b><span>' . ww_t( $r['text'] ) . '</span></a>';
+	return '<div class="zs-g">' . $o . '</div>';
+} );
+/* {phone}, {address} and the like also work inside pages. */
+add_filter( 'the_content', fn( $h ) => is_page() ? preg_replace_callback( '/\{(free|fee|cod|online|days|pack|refund|phone|wa|email|address|hours|year)\}/', fn( $m ) => ww_t( $m[0] ), $h ) : $h, 20 );

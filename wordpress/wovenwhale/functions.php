@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.5.2' );
+define( 'WW_VER', '0.6.0' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -21,12 +21,12 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 /** The store strips "?ver=" from file addresses and browsers keep files for 30 days. So the version is part of the path. */
 function ww_asset( $f ) { $v = '/assets/v' . WW_VER . "/$f"; return WW_URI . ( is_file( WW_DIR . $v ) ? $v : "/assets/$f" ); }
 add_action( 'wp_enqueue_scripts', function () {
-	wp_enqueue_style( 'ww-fonts', 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Instrument+Serif:ital@1&family=Outfit:wght@300..600&display=swap', array(), null );
+	wp_enqueue_style( 'ww-fonts', ww_fonts_url(), array(), null );
 	wp_enqueue_style( 'ww', ww_asset( 'ww.css' ), array(), filemtime( WW_DIR . '/assets/ww.css' ) );
 	wp_enqueue_script( 'ww', ww_asset( 'ww.js' ), array( 'jquery' ), filemtime( WW_DIR . '/assets/ww.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
-	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'shop' => home_url( '/men/' ), 'checkout' => wc_get_checkout_url() ) );
+	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'shop' => home_url( '/men/' ), 'checkout' => wc_get_checkout_url(), 'exch' => ww_tok( ww_v( 'rules', 'bag', 'line' ) ) ) );
 	wp_enqueue_script( 'wc-cart-fragments' );
-	if ( is_front_page() ) wp_enqueue_script( 'ww-bar', ww_asset( 'bar.js' ), array(), filemtime( WW_DIR . '/assets/bar.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
+	if ( is_front_page() && ww_v( 'bar', 'bar', 'on' ) ) { wp_enqueue_script( 'ww-bar', ww_asset( 'bar.js' ), array(), filemtime( WW_DIR . '/assets/bar.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) ); wp_localize_script( 'ww-bar', 'WWB', ww_bar_data() ); }
 	foreach ( array( 'wc-blocks-style', 'selectWoo', 'select2' ) as $h ) wp_dequeue_style( $h );
 }, 20 );
 add_filter( 'woocommerce_enqueue_styles', '__return_empty_array' );
@@ -39,6 +39,9 @@ add_filter( 'body_class', function ( $c ) {
 	return $c;
 }, 99 );
 
+/* Boxes in pages stay simple, without the extra wrapper WordPress adds for older themes. */
+remove_filter( 'render_block_core/group', 'wp_restore_group_inner_container', 10 );
+add_action( 'after_setup_theme', function () { add_theme_support( 'editor-styles' ); add_editor_style( 'assets/editor.css' ); add_theme_support( 'responsive-embeds' ); } );
 function ww_url( $path ) { return esc_url( home_url( '/' . trim( $path, '/' ) . '/' ) ); }
 function ww_count() {
 	$n = WC()->cart ? WC()->cart->get_cart_contents_count() : 0;
@@ -130,24 +133,28 @@ function ww_rail( $ids ) {
 	foreach ( $ids as $id ) if ( isset( $x[ $id ] ) ) echo ww_lcard( $x[ $id ] ); // phpcs:ignore
 }
 
+require WW_DIR . '/inc/settings.php';
 require WW_DIR . '/inc/bag.php';
 require WW_DIR . '/inc/shop.php';
 require WW_DIR . '/inc/account.php';
 require WW_DIR . '/inc/profile.php';
 require WW_DIR . '/inc/orders.php';
 if ( is_admin() ) { require WW_DIR . '/inc/setup.php'; require WW_DIR . '/inc/admin.php'; }
+require WW_DIR . '/inc/settings-admin.php';
+require WW_DIR . '/inc/seo.php';
 
-/** Homepage banners: the defaults, changed by Appearance > Homepage banners. */
-function ww_banners() {
-	$d = array(
-		array( 'cls' => 'w-ikat', 'k' => 'The Ikat Edit', 'a' => 'Dyed first.', 'b' => 'Then', 'c' => 'woven.', 'cap' => 'The pattern is dyed into the yarn', 'btn' => 'Shop Now', 'url' => home_url( '/ikat-shirts/' ), 'cat' => 'ikat', 'alt' => 'Man in a light blue ikat shirt and sunglasses, smiling', 'p' => 'n_ikat', 'dt' => 'k_ikat', 'w' => array( 554, 1096 ) ),
-		array( 'cls' => 'w-zari', 'k' => 'Festive Special', 'a' => 'For the', 'b' => 'big', 'c' => 'days.', 'cap' => 'Fine golden lines, woven in', 'btn' => 'Shop Now', 'url' => home_url( '/zari-shirts-kurtas/' ), 'cat' => 'zari', 'alt' => 'Man in a brown zari kurta and white dhoti, smiling', 'p' => 'n_zari', 'dt' => 'k_zari', 'w' => array( 502, 1131 ) ),
-		array( 'cls' => 'w-jam', 'k' => 'The Jamdani Edit', 'a' => 'Small motifs,', 'b' => 'woven', 'c' => 'in.', 'cap' => 'Each motif is woven, not printed', 'btn' => 'Shop Now', 'url' => home_url( '/jamdani-shirts/' ), 'cat' => 'jamdani', 'alt' => 'Man in a dark green jamdani shirt', 'p' => 'n_van', 'dt' => 'k_jam', 'w' => array( 746, 1400 ) ),
-	);
-	$o = (array) get_option( 'ww_banners', array() );
-	foreach ( $d as $k => $b ) { $d[ $k ]['own'] = ! empty( $o[ $k ]['img'] ); foreach ( (array) ( $o[ $k ] ?? array() ) as $f => $v ) if ( '' !== $v ) $d[ $k ][ $f ] = $v; if ( ( $o[ $k ]['url'] ?? '' ) && $o[ $k ]['url'] !== $b['url'] ) $d[ $k ]['cat'] = ''; }
-	return $d;
+/** What the top bar shows. */
+function ww_bar_data() {
+	$b = ww_s( 'bar', 'bar' ); $bold = fn( $t ) => preg_replace( '/\*([^*]+)\*/', '<b>$1</b>', ww_t( $t ) ); $m = $o = array();
+	foreach ( ww_v( 'bar', 'msgs', 'rows' ) as $r ) if ( '' !== $r['text'] ) $m[] = array( 'q' === $r['kind'] ? esc_html( str_replace( '*', '', ww_tok( $r['text'] ) ) ) : $bold( $r['text'] ), 'q' === $r['kind'] ? 1 : 0, 'off' === $r['go'] ? 'cp' : ( ww_link( $r['url'] ) ?: ww_url( 'men' ) ) );
+	foreach ( ww_v( 'bar', 'dates', 'rows' ) as $r ) if ( $r['a'] && $r['b'] ) { if ( $r['y'] && substr( $r['a'], 5 ) > substr( $r['b'], 5 ) ) { $o[] = array( $r['occ'], substr( $r['a'], 5 ), '12-31' ); $o[] = array( $r['occ'], '01-01', substr( $r['b'], 5 ) ); } else $o[] = array( $r['occ'], substr( $r['a'], $r['y'] ? 5 : 0 ), substr( $r['b'], $r['y'] ? 5 : 0 ) ); }
+	return array( 'mode' => $b['mode'], 'sec' => max( 2, (int) $b['sec'] ), 'msgs' => $m, 'dates' => $o, 'greet' => array_map( $bold, ww_s( 'bar', 'greet' ) ), 'new' => ww_url( 'new-arrivals' ) );
 }
+/** The logo: the drawn one, or the picture chosen in Woven Whale > Header and menu. */
+function ww_logo( $c = 'wm' ) { $v = ww_v( 'header', 'logo', 'img' ); $i = $v ? ww_im( $v, 'medium_large' ) : null; return $i ? '<img class="' . $c . ' lgi" src="' . esc_url( $i[0] ) . '" width="' . (int) $i[1] . '" height="' . (int) $i[2] . '" alt="Woven Whale" data-no-lazy="1">' : '<svg class="' . $c . '" viewBox="0 0 1000 284" role="img" aria-label="Woven Whale"><use href="#logo"></use></svg>'; }
+function ww_pins( $t ) { return array_values( array_filter( array_map( fn( $x ) => preg_replace( '/\D/', '', $x ), explode( ',', $t ) ) ) ); }
+/** Sizes of the product in "Wear it with", in the colour its own page starts with. */
+function ww_wear_sizes( $p ) { $z = array_filter( ww_sizes( $p ), fn( $x ) => $x['in'] ); $c0 = ''; foreach ( $z as $x ) if ( $x['c'] && str_contains( $p->get_slug(), $x['c'] ) && strlen( $x['c'] ) > strlen( $c0 ) ) $c0 = $x['c']; if ( ! $c0 && $z ) $c0 = reset( $z )['c']; return array_values( array_filter( $z, fn( $x ) => $x['c'] === $c0 ) ); }
 /* Footer email sign-up. The list is under Appearance > Email list. */
 add_action( 'wc_ajax_ww_news', function () {
 	$e = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ); // phpcs:ignore
@@ -198,7 +205,11 @@ add_action( 'template_redirect', function () {
 
 /** SMS Alert puts its own flag and code box over our mobile field at checkout. Its login and order messages are not affected. To use its checkout OTP one day, remove this. */
 function ww_no_sa() {
-	if ( ! is_checkout() ) return;
+	if ( ! is_checkout() ) {
+		/* The OTP and flag scripts are needed only where there is an OTP form: the account page. Elsewhere they only slow the page. */
+		if ( ! is_account_page() ) { foreach ( wp_scripts()->queue as $h ) if ( isset( wp_scripts()->registered[ $h ] ) && preg_match( '#/sms-alert/js/(otp-sms|intlTelInput|utils|phone-number|signup|wc-product|share_cart)#', (string) wp_scripts()->registered[ $h ]->src ) ) wp_dequeue_script( $h ); foreach ( wp_styles()->queue as $h ) if ( isset( wp_styles()->registered[ $h ] ) && str_contains( (string) wp_styles()->registered[ $h ]->src, '/sms-alert/' ) ) wp_dequeue_style( $h ); foreach ( array( 'sainlinescript-handle-footer', 'sa-handle-footer' ) as $h ) wp_dequeue_script( $h ); }
+		return;
+	}
 	foreach ( array( 'sainlinescript-handle-footer', 'sa-handle-footer', 'wccheckout_default', 'wccheckout_utils', 'sa_pv_intl-phones-lib' ) as $h ) { wp_dequeue_script( $h ); wp_deregister_script( $h ); }
 	wp_dequeue_style( 'wpv_telinputcss_style' );
 }

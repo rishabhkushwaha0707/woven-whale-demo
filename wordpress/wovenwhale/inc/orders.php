@@ -4,19 +4,21 @@ defined( 'ABSPATH' ) || exit;
 
 function ww_mine( $o ) { return $o && is_user_logged_in() && (int) $o->get_customer_id() === get_current_user_id(); }
 /** Nothing has left the workshop yet. */
-function ww_can_cancel( $o ) { return $o->has_status( array( 'pending', 'on-hold', 'processing', 'failed' ) ) && (float) $o->get_total_refunded() <= 0; }
-function ww_can_change( $o ) { return $o->has_status( array( 'on-hold', 'processing' ) ) && (float) $o->get_total_refunded() <= 0; }
+function ww_after( $k ) { return ww_v( 'rules', 'after', $k ); }
+function ww_can_cancel( $o ) { return ww_after( 'cancel' ) && $o->has_status( array( 'pending', 'on-hold', 'processing', 'failed' ) ) && (float) $o->get_total_refunded() <= 0; }
+function ww_can_change( $o ) { return ww_after( 'swap' ) && $o->has_status( array( 'on-hold', 'processing' ) ) && (float) $o->get_total_refunded() <= 0; }
 /** Delivered, as far as the shop knows. */
 function ww_delivered( $o ) { return $o->has_status( array( 'completed', 'received' ) ); }
-/** Policy: ask within 3 days of delivery. The team marks orders late at times, so the form stays open 10 days and asks nothing more; the team checks the date. */
+/** Policy: ask within 3 days of delivery. The team marks orders late at times, so the form stays open longer (Woven Whale > Money, delivery and orders); the team checks the date. */
 function ww_can_ask( $o ) {
 	if ( ! ww_delivered( $o ) || $o->get_meta( '_ww_req' ) ) return false;
 	$d = (int) $o->get_meta( '_ww_delivered' ) ?: ( $o->get_date_completed() ? $o->get_date_completed()->getTimestamp() : 0 );
-	return $d && $d > time() - 10 * DAY_IN_SECONDS;
+	return $d && $d > time() - max( 1, (int) ww_after( 'open' ) ) * DAY_IN_SECONDS;
 }
 foreach ( array( 'completed', 'received' ) as $ww_s ) add_action( "woocommerce_order_status_$ww_s", function ( $id, $o ) { if ( ! $o->get_meta( '_ww_delivered' ) ) { $o->update_meta_data( '_ww_delivered', time() ); $o->save(); } }, 10, 2 );
 const WW_REQ = array( 'new' => 'We got your request', 'ok' => 'Approved', 'pickup' => 'Pickup booked', 'done' => 'Finished', 'no' => 'Not approved' );
-const WW_WHY = array( 'exchange' => array( 'Too small', 'Too big', 'Wrong, damaged or faulty', 'Something else' ), 'return' => array( 'Wrong item sent', 'Damaged', 'Faulty' ) );
+/** Reasons, from the settings. */
+function ww_why() { return array_filter( array( 'exchange' => ww_after( 'ex' ) ? ww_lines( ww_after( 'whyex' ) ) : array(), 'return' => ww_after( 'ret' ) ? ww_lines( ww_after( 'whyret' ) ) : array() ) ); }
 
 /** Tell the shop by email. */
 function ww_tell( $o, $sub, $text ) {
@@ -57,8 +59,8 @@ add_action( 'template_redirect', function () {
 		$paid = $o->get_date_paid() && 'cod' !== $o->get_payment_method() && $o->get_total() > 0; $why = $g( 'why' );
 		if ( $paid ) $o->update_meta_data( '_ww_refund_due', $o->get_total() );
 		$o->update_status( 'cancelled', 'Cancelled by the customer' . ( $why ? ": $why." : '.' ) . ( $paid ? ' Paid online: refund needed.' : '' ) );
-		if ( $paid ) ww_tell( $o, "Refund needed: order $no was cancelled", "The customer cancelled order $no before it was sent. They paid " . ww_rs( $o->get_total() ) . " online. Open the order and press Refund. We tell customers 4 to 5 working days." . ( $why ? " Reason: $why." : '' ) );
-		$back( 'Your order is cancelled.' . ( $paid ? ' Your money comes back in 4 to 5 working days.' : '' ) );
+		if ( $paid ) ww_tell( $o, "Refund needed: order $no was cancelled", "The customer cancelled order $no before it was sent. They paid " . ww_rs( $o->get_total() ) . " online. Open the order and press Refund. We tell customers " . ww_tok( '{refund}' ) . '.' . ( $why ? " Reason: $why." : '' ) );
+		$back( 'Your order is cancelled.' . ( $paid ? ' Your money comes back in ' . ww_tok( '{refund}' ) . '.' : '' ) );
 	}
 	if ( 'swap' === $do ) {
 		$it = $o->get_item( absint( $_POST['item'] ?? 0 ) ); $p = wc_get_product( absint( $_POST['v'] ?? 0 ) ); // phpcs:ignore
@@ -71,8 +73,8 @@ add_action( 'template_redirect', function () {
 	}
 	if ( 'ask' === $do ) {
 		$ty = $g( 'type' ); $why = $g( 'why' ); $in = array();
-		if ( ! ww_can_ask( $o ) || ! isset( WW_WHY[ $ty ] ) ) $back( 'We cannot take this request here. Please message us on WhatsApp.', 'error' );
-		if ( ! in_array( $why, WW_WHY[ $ty ], true ) ) $back( 'Please choose a reason.', 'error' );
+		if ( ! ww_can_ask( $o ) || ! isset( ww_why()[ $ty ] ) ) $back( 'We cannot take this request here. Please message us on WhatsApp.', 'error' );
+		if ( ! in_array( $why, ww_why()[ $ty ], true ) ) $back( 'Please choose a reason.', 'error' );
 		foreach ( array_map( 'absint', (array) ( $_POST['items'] ?? array() ) ) as $i ) { $it = $o->get_item( $i ); if ( $it instanceof WC_Order_Item_Product && (int) $it->get_order_id() === $id ) $in[] = trim( ww_item_name( $it ) . ' ' . ww_var_label( $it->get_product() ) ) . ( 'exchange' === $ty && ( $w = sanitize_text_field( wp_unslash( $_POST['want'][ $i ] ?? '' ) ) ) ? " (wants $w)" : '' ); } // phpcs:ignore
 		if ( ! $in ) $back( 'Please choose at least one item.', 'error' );
 		$r = array( 'type' => $ty, 'items' => $in, 'why' => $why, 'more' => mb_substr( sanitize_textarea_field( wp_unslash( $_POST['more'] ?? '' ) ), 0, 600 ), 'at' => time() ); // phpcs:ignore
@@ -89,22 +91,23 @@ function ww_order_actions( $o ) {
 	$row = fn( $d, $ic, $b, $s, $on ) => printf( '<button type="button" class="rw" %s>%s<span><b>%s</b><small>%s</small></span>%s</button>', $on ? 'data-open="' . esc_attr( $d ) . '"' : 'disabled', ww_icon( $ic ), esc_html( $b ), esc_html( $s ), $on ? ww_icon( $go ) : '' ); // phpcs:ignore
 	$dh = fn( $t ) => '<div class="grab"></div><div class="dh"><h2>' . esc_html( $t ) . '</h2><button type="button" class="ic" data-x aria-label="Close">' . ww_icon( 'M6 6l12 12M18 6L6 18' ) . '</button></div>';
 	$dead = $o->has_status( array( 'cancelled', 'refunded', 'failed', 'rto' ) ); $r = $o->get_meta( '_ww_req' );
-	if ( $dead ) { $due = (float) $o->get_meta( '_ww_refund_due' ); $done = (float) $o->get_total_refunded(); if ( $due > 0 ) echo '<section class="tl rq"><b>' . ( $done > 0 ? 'Refund sent: ' . ww_rs( $done ) : 'Refund on the way: ' . ww_rs( $due ) ) . '</b><p class="soft">Money takes 4 to 5 working days to reach your account.</p></section>'; return; } // phpcs:ignore
+	if ( $dead ) { $due = (float) $o->get_meta( '_ww_refund_due' ); $done = (float) $o->get_total_refunded(); if ( $due > 0 ) echo '<section class="tl rq"><b>' . ( $done > 0 ? 'Refund sent: ' . ww_rs( $done ) : 'Refund on the way: ' . ww_rs( $due ) ) . '</b><p class="soft">Money takes ' . ww_tok( '{refund}' ) . ' to reach your account.</p></section>'; return; } // phpcs:ignore
 	if ( is_array( $r ) ) { $s = $o->get_meta( '_ww_req_st' ) ?: 'new'; echo '<section class="tl rq"><b>' . esc_html( ucfirst( $r['type'] ) . ': ' . ( WW_REQ[ $s ] ?? '' ) ) . '</b><p class="soft">' . esc_html( implode( '; ', $r['items'] ) . '. Asked on ' . wp_date( 'j M', $r['at'] ) . '.' ) . '</p></section>'; }
 	$chg = ww_can_change( $o ); $can = ww_can_cancel( $o ); $ask = ww_can_ask( $o ); $dl = ww_delivered( $o );
 	if ( $dl && ! $ask && ! $chg && ! $can ) return;
 	echo '<section class="tl acts"><h2>Need a change?</h2>';
+	$wy = ww_why();
 	if ( ! $dl ) {
-		$row( 'osw', 'M4 8h13l-3-3M20 16H7l3 3', 'Change size or product', $chg ? 'Free, until we pack it' : ( $o->needs_payment() ? 'Open after payment' : 'Closed, your order has been sent' ), $chg );
-		$row( 'ocn', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9l6 6M15 9l-6 6', 'Cancel order', $can ? 'Free, until we send it' : 'Closed, your order has been sent', $can );
+		if ( ww_after( 'swap' ) ) $row( 'osw', 'M4 8h13l-3-3M20 16H7l3 3', 'Change size or product', $chg ? 'Free, until we pack it' : ( $o->needs_payment() ? 'Open after payment' : 'Closed, your order has been sent' ), $chg );
+		if ( ww_after( 'cancel' ) ) $row( 'ocn', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9l6 6M15 9l-6 6', 'Cancel order', $can ? 'Free, until we send it' : 'Closed, your order has been sent', $can );
 	}
-	$row( 'oex', 'M5 9a7.500 7.500 0 0 1 13-2l2 2M20 4v5h-5M19 15a7.500 7.500 0 0 1-13 2l-2-2M4 20v-5h5', 'Exchange', $ask ? 'Within 3 days of delivery' : 'Opens after delivery, for 3 days', $ask );
-	$row( 'ort', 'M9 14l-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3', 'Return', $ask ? 'For wrong, damaged or faulty items' : 'Opens after delivery, for wrong or damaged items', $ask );
+	if ( isset( $wy['exchange'] ) ) $row( 'oex', 'M5 9a7.500 7.500 0 0 1 13-2l2 2M20 4v5h-5M19 15a7.500 7.500 0 0 1-13 2l-2-2M4 20v-5h5', 'Exchange', $ask ? ww_tok( 'Within {days} days of delivery' ) : ww_tok( 'Opens after delivery, for {days} days' ), $ask );
+	if ( isset( $wy['return'] ) ) $row( 'ort', 'M9 14l-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3', 'Return', $ask ? 'For wrong, damaged or faulty items' : 'Opens after delivery, for wrong or damaged items', $ask );
 	echo '</section>';
 	if ( $can ) {
 		$paid = $o->get_date_paid() && 'cod' !== $o->get_payment_method();
-		echo '<dialog id="ocn" class="osd"><form method="post">' . $dh( 'Cancel this order?' ) . $h . '<p class="soft">' . ( $paid ? 'Your ' . ww_rs( $o->get_total() ) . ' comes back in 4 to 5 working days.' : 'You have not paid anything for this order.' ) . '</p><fieldset class="why"><legend>Why? <small>Optional</small></legend>'; // phpcs:ignore
-		foreach ( array( 'Ordered by mistake', 'Want a different product', 'Delivery takes too long', 'Changed my mind' ) as $w ) echo '<label><input type="radio" name="why" value="' . esc_attr( $w ) . '"><span>' . esc_html( $w ) . '</span></label>';
+		echo '<dialog id="ocn" class="osd"><form method="post">' . $dh( 'Cancel this order?' ) . $h . '<p class="soft">' . ( $paid ? 'Your ' . ww_rs( $o->get_total() ) . ' comes back in ' . ww_tok( '{refund}' ) . '.' : 'You have not paid anything for this order.' ) . '</p><fieldset class="why"><legend>Why? <small>Optional</small></legend>'; // phpcs:ignore
+		foreach ( ww_lines( ww_after( 'why' ) ) as $w ) echo '<label><input type="radio" name="why" value="' . esc_attr( $w ) . '"><span>' . esc_html( $w ) . '</span></label>';
 		echo '</fieldset><button class="go" name="ww_do" value="cancel">Yes, cancel order</button><button type="button" class="line" data-x>Keep my order</button></form></dialog>';
 	}
 	if ( $chg ) {
@@ -122,8 +125,8 @@ function ww_order_actions( $o ) {
 		}
 		echo '</div></dialog>';
 	}
-	if ( $ask ) foreach ( array( 'exchange' => 'oex', 'return' => 'ort' ) as $ty => $did ) {
-		echo '<dialog id="' . $did . '" class="osd"><form method="post">' . $dh( ucfirst( $ty ) ) . $h . '<input type="hidden" name="type" value="' . $ty . '"><p class="soft">' . ( 'exchange' === $ty ? 'Ask within 3 days of delivery. The item must be unused, unwashed and have its tags. You pay half of the exchange courier cost.' : 'For wrong, damaged or faulty items, within 3 days of delivery. Approved returns are usually given as store credit, and a small deduction may apply.' ) . '</p><fieldset class="its"><legend>Which item?</legend>'; // phpcs:ignore
+	if ( $ask ) foreach ( array_intersect_key( array( 'exchange' => 'oex', 'return' => 'ort' ), $wy ) as $ty => $did ) {
+		echo '<dialog id="' . $did . '" class="osd"><form method="post">' . $dh( ucfirst( $ty ) ) . $h . '<input type="hidden" name="type" value="' . $ty . '"><p class="soft">' . ww_t( ww_after( 'exchange' === $ty ? 'nex' : 'nret' ) ) . '</p><fieldset class="its"><legend>Which item?</legend>'; // phpcs:ignore
 		$one = 1 === count( $o->get_items() );
 		foreach ( $o->get_items() as $iid => $it ) {
 			$p = $it->get_product(); $par = wc_get_product( $it->get_product_id() );
@@ -131,7 +134,7 @@ function ww_order_actions( $o ) {
 			if ( 'exchange' === $ty && $par && $par->is_type( 'variable' ) ) { echo '<select name="want[' . (int) $iid . ']" aria-label="New size"><option value="">New size</option>'; foreach ( ww_sizes( $par ) as $z ) if ( $z['in'] && $z['id'] !== $it->get_variation_id() ) echo '<option value="size ' . esc_attr( trim( $z['c'] . ' ' . $z['s'] ) ) . '">' . esc_html( trim( ucwords( str_replace( '-', ' ', $z['c'] ) ) . ' ' . $z['s'] ) ) . '</option>'; echo '</select>'; }
 			echo '</div>';
 		}
-		echo '</fieldset><fieldset class="why"><legend>Reason</legend>'; foreach ( WW_WHY[ $ty ] as $w ) echo '<label><input type="radio" name="why" required value="' . esc_attr( $w ) . '"><span>' . esc_html( $w ) . '</span></label>';
+		echo '</fieldset><fieldset class="why"><legend>Reason</legend>'; foreach ( ww_why()[ $ty ] as $w ) echo '<label><input type="radio" name="why" required value="' . esc_attr( $w ) . '"><span>' . esc_html( $w ) . '</span></label>';
 		echo '</fieldset><label class="mor">Tell us more <small>Optional</small><textarea name="more" rows="3" maxlength="600"></textarea></label><button class="go" name="ww_do" value="ask">Send request</button></form></dialog>';
 	}
 }
