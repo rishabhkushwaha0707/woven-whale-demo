@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.3.6' );
+define( 'WW_VER', '0.3.7' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -203,3 +203,20 @@ function ww_no_sa() {
 	wp_dequeue_style( 'wpv_telinputcss_style' );
 }
 foreach ( array( 'wp_enqueue_scripts' => 9999, 'wp_footer' => 19, 'wp_print_footer_scripts' => 1 ) as $ww_h => $ww_p ) add_action( $ww_h, 'ww_no_sa', $ww_p );
+
+/* Our forms never ask for a username or password: WooCommerce makes them and emails a link. The store setting for this was off, which stopped checkout with "Account username is a required field". */
+if ( ! is_admin() || wp_doing_ajax() ) foreach ( array( 'username', 'password' ) as $ww_k ) add_filter( "pre_option_woocommerce_registration_generate_$ww_k", fn() => 'yes' );
+/* "Create an account" at checkout: the order comes first, the account after it. Nothing about the account can stop an order. */
+add_action( 'woocommerce_checkout_create_order', function ( $o ) {
+	if ( ! empty( $_POST['ww_account'] ) && ! is_user_logged_in() && is_email( $o->get_billing_email() ) && ! email_exists( $o->get_billing_email() ) ) $o->update_meta_data( '_ww_account', 'yes' ); // phpcs:ignore
+} );
+foreach ( array( 'processing', 'on-hold', 'completed' ) as $ww_k ) add_action( "woocommerce_order_status_$ww_k", 'ww_account_after_order', 50 );
+function ww_account_after_order( $id ) {
+	$o = wc_get_order( $id ); if ( ! $o || 'yes' !== $o->get_meta( '_ww_account' ) ) return;
+	$o->update_meta_data( '_ww_account', 'done' ); $o->save_meta_data();
+	$m = $o->get_billing_email(); if ( ! is_email( $m ) || email_exists( $m ) ) return;
+	$d = array( 'user_login' => wc_create_new_customer_username( $m ), 'user_pass' => wp_generate_password( 24 ), 'user_email' => $m, 'role' => 'customer', 'first_name' => $o->get_billing_first_name(), 'last_name' => $o->get_billing_last_name() );
+	$u = wp_insert_user( $d ); if ( is_wp_error( $u ) ) return;
+	foreach ( array( 'first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone', 'email' ) as $k ) update_user_meta( $u, "billing_$k", $o->{"get_billing_$k"}() );
+	WC()->mailer()->customer_new_account( $u, $d, true );
+}

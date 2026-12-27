@@ -153,7 +153,7 @@ add_filter( 'woocommerce_checkout_posted_data', function ( $d ) {
 	return $d;
 } );
 add_action( 'woocommerce_after_checkout_validation', function ( $d, $e ) {
-	if ( ! preg_match( '/^[6-9]\d{9}$/', $d['billing_phone'] ?? '' ) && ! $e->get_error_data( 'billing_phone_required' ) ) $e->add( 'phone', 'Please enter a 10-digit mobile number.' );
+	if ( ! preg_match( '/^[6-9]\d{9}$/', $d['billing_phone'] ?? '' ) && ! $e->get_error_data( 'billing_phone_required' ) ) $e->add( 'phone', 'Please enter a 10-digit mobile number.', array( 'id' => 'billing_phone' ) );
 }, 10, 2 );
 add_filter( 'woocommerce_update_order_review_fragments', function ( $f ) {
 	$s = ww_sums(); $sv = ww_saved( $s );
@@ -163,8 +163,9 @@ add_filter( 'woocommerce_update_order_review_fragments', function ( $f ) {
 add_filter( 'woocommerce_order_button_text', fn() => 'Place order' );
 /* Longer sign-in so past buyers stay signed in. */
 add_filter( 'auth_cookie_expiration', fn( $t, $u, $r ) => $r ? 90 * DAY_IN_SECONDS : $t, 10, 3 );
-/* Orders placed as a guest join the account that later uses the same email. */
-add_action( 'wp_login', function ( $l, $u ) { wc_update_new_customer_past_orders( $u->ID ); }, 10, 2 );
+/* Orders placed as a guest join the account with the same email, but only once the person has opened the password link sent to that email. Signing up or an OTP alone does not prove the email is theirs. */
+add_action( 'woocommerce_customer_reset_password', function ( $u ) { if ( ! empty( $_POST['reset_key'] ) && ! empty( $_POST['wc_reset_password'] ) ) { update_user_meta( $u->ID, '_ww_mail_ok', strtolower( $u->user_email ) ); wc_update_new_customer_past_orders( $u->ID ); } } ); // phpcs:ignore
+add_action( 'wp_login', function ( $l, $u ) { if ( get_user_meta( $u->ID, '_ww_mail_ok', true ) === strtolower( $u->user_email ) ) wc_update_new_customer_past_orders( $u->ID ); }, 10, 2 );
 /* Customers can cancel until the order is sent. */
 add_filter( 'woocommerce_valid_order_statuses_for_cancel', fn( $s ) => array_unique( array_merge( $s, array( 'pending', 'on-hold', 'processing', 'failed' ) ) ) );
 

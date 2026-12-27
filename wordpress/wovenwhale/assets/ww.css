@@ -589,6 +589,7 @@ div.pg{background:var(--ground);min-height:100dvh}div.pg>div{padding:0 0 100px}d
 .ww-page p:empty{display:none}
 .nl.nl{width:max-content;white-space:nowrap;gap:clamp(16px,2.3vw,36px)}
 .aw1 .sa_or{margin:14px 0 10px;text-align:center;font-size:13px;color:var(--soft)}.aw1 .sa_myaccount_btn.sa_myaccount_btn{background:none!important;color:var(--buy)!important;box-shadow:inset 0 0 0 1.5px var(--buy);min-height:52px;border-radius:30px;font-weight:500}.aw1 .woocommerce-privacy-policy-text{font-size:13.5px;color:var(--soft)}
+#kerr .woocommerce-error,#kerr .is-error{margin:8px!important;overflow-wrap:anywhere}@media(min-width:768px){#kerr .woocommerce-error,#kerr .is-error{margin:0 0 10px!important}}
 /* checkout: full width, and gaps between the boxes */
 #pay#pay{max-width:none}main .fd{margin:0 0 10px!important;border-top:0}#pay .st3{padding-top:6px}@media(min-width:783px){.admin-bar #pay .pgh{top:32px}.admin-bar #pay .st3{top:87px}}
 @media(min-width:768px){#pay .kg0{max-width:1080px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;padding-inline:20px}#pay .pgh{padding-inline:max(16px,calc(50vw - 530px))}}
