@@ -104,11 +104,11 @@ function ww_read_sizes( WC_Product $p ) {
 
 function ww_can( WC_Product $p ) {
 	$z = ww_sizes( $p );
-	return $z ? (bool) array_filter( array_column( $z, 'in' ) ) : ( $p->is_in_stock() && $p->is_purchasable() && ! $p->is_type( 'variable' ) );
+	return $z ? (bool) array_filter( array_column( $z, 'in' ) ) : ( (float) $p->get_price() > 0 && $p->is_in_stock() && $p->is_purchasable() && ! $p->is_type( 'variable' ) );
 }
 
 function ww_prices( WC_Product $p ) {
-	$z = '' === $p->get_price() ? ww_sizes( $p ) : array();
+	$z = (float) $p->get_price() <= 0 ? ww_sizes( $p ) : array();
 	if ( $z ) { $n = min( array_column( $z, 'p' ) ); $m = min( array_column( $z, 'm' ) ); return array( $n, $m, $m > $n ? (int) round( 100 - $n / $m * 100 ) : 0 ); }
 	$v = $p->is_type( 'variable' );
 	$now = $v ? $p->get_variation_price( 'min', true ) : wc_get_price_to_display( $p );
@@ -120,7 +120,7 @@ function ww_prices( WC_Product $p ) {
 function ww_rail( $ids ) {
 	foreach ( $ids as $id ) {
 		$p = wc_get_product( $id );
-		if ( ! $p || ! $p->is_visible() || ( '' === $p->get_price() && ! ww_sizes( $p ) ) ) continue;
+		if ( ! $p || ! $p->is_visible() || ( (float) $p->get_price() <= 0 && ! ww_sizes( $p ) ) ) continue;
 		list( $n, $m, $o ) = ww_prices( $p );
 		printf( '<a href="%s">%s<b>%s</b><span class="pr"><strong>%s</strong>%s</span><span class="sb">%s</span></a>', esc_url( $p->get_permalink() ), $p->get_image( 'woocommerce_thumbnail', array( 'loading' => 'lazy', 'alt' => '', 'sizes' => '(min-width:768px) 260px, 46vw' ) ), esc_html( $p->get_name() ), esc_html( ww_rs( $n ) ), $o ? ' <s>' . esc_html( ww_rs( $m ) ) . '</s> <em>' . (int) $o . '% off</em>' : '', ww_can( $p ) ? 'Select size' : 'Sold out' );
 	}
