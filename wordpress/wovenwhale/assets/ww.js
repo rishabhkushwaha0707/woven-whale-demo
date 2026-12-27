@@ -45,7 +45,12 @@ addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-h
  Q.addEventListener('click',async e=>{const k=e.target.closest('[data-qz]'),g=e.target.closest('#qg');if(k){sel=k.dataset.qz;$$('[data-qz]',Q).forEach(x=>x.setAttribute('aria-pressed',x===k));$('#qt').textContent='Size '+k.textContent;const q=$('#qg');q.classList.remove('off');q.textContent='Add to bag'}
   else if(g){if(!sel){const z=$('.zq',Q);z.classList.remove('shk');void z.offsetWidth;z.classList.add('shk');return}busy(g,1);try{done(await add(sel));Q.close();bagGo()}catch{busy(g,0);toast('Could not add it. It may have just sold out.')}}})}
 /* account: sign in or new */
-$$('[data-at]').forEach(b=>b.onclick=()=>{$$('[data-at]').forEach(x=>x.setAttribute('aria-pressed',x===b));$$('.aw1 form').forEach((f,i)=>f.hidden=i!=b.dataset.at)});
+{const A=$('.aw1');if(A){const E=$$('form.ai',A);let tab=$('[data-at="1"]',A)?.getAttribute('aria-pressed')==='true'?1:0,mail=!!$('.woocommerce-error,.is-error');const O=[];
+ const draw=()=>{$$('[data-at]',A).forEach(x=>x.setAttribute('aria-pressed',+x.dataset.at===tab));E.forEach((f,i)=>{f.removeAttribute('style');f.hidden=i!==tab||(!!O[i]&&!mail)});O.forEach((o,i)=>{if(o)o.hidden=i!==tab||mail})};
+ /* SMS Alert prints its mobile forms at the end of the page: bring them here */
+ const otp=()=>{['.loginwithotp','.signupwithmobile'].forEach((c,i)=>{const o=$(c);if(!o||O[i]||!E[i])return;$$(c).forEach(x=>x!==o&&x.remove());O[i]=o;o.classList.add('tl','otpf');E[i].before(o);const l=$('label',o),t=$('input[type=tel]',o);if(l&&t){l.textContent='Mobile number';if(!t.id)t.id='otp_m'+i;l.htmlFor=t.id;t.autocomplete='tel-national';t.inputMode='numeric'}const b=$('.button__text',o);if(b)b.textContent=i?'Create account with OTP':'Send OTP';
+   const k=(x,w)=>{const a=document.createElement('button');a.type='button';a.className='lk otps';a.textContent=w;a.onclick=()=>{mail=!mail;draw()};x.append(a)};if(!i){k(o,'Use email and password');k(E[i],'Use mobile OTP')}});draw()};
+ $$('[data-at]',A).forEach(b=>b.onclick=()=>{tab=+b.dataset.at;if(tab)mail=false;draw()});otp();document.addEventListener('DOMContentLoaded',otp);addEventListener('load',()=>setTimeout(()=>{otp();draw()},50))}}
 $$('[data-sure]').forEach(a=>a.addEventListener('click',e=>{if(a.dataset.ok)return;e.preventDefault();a.dataset.ok=1;a.textContent='Tap again to cancel the order';toast(a.dataset.sure)}));
 {const n=$('.nav'),f=()=>n.classList.toggle('sc',scrollY>40);addEventListener('scroll',f,{passive:true});f()}
 /* ---------- shop ---------- */
