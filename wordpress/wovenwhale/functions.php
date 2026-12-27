@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.1.0' );
+define( 'WW_VER', '0.2.0' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -22,15 +22,18 @@ add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style( 'ww-fonts', 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Instrument+Serif:ital@1&family=Outfit:wght@300..600&display=swap', array(), null );
 	wp_enqueue_style( 'ww', WW_URI . '/assets/ww.css', array(), filemtime( WW_DIR . '/assets/ww.css' ) );
 	wp_enqueue_script( 'ww', WW_URI . '/assets/ww.js', array( 'jquery' ), filemtime( WW_DIR . '/assets/ww.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
-	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'checkout' => wc_get_checkout_url() ) );
+	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'shop' => home_url( '/men/' ), 'checkout' => wc_get_checkout_url() ) );
 	wp_enqueue_script( 'wc-cart-fragments' );
+	if ( is_front_page() ) wp_enqueue_script( 'ww-bar', WW_URI . '/assets/bar.js', array(), filemtime( WW_DIR . '/assets/bar.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
+	foreach ( array( 'wc-blocks-style', 'selectWoo', 'select2' ) as $h ) wp_dequeue_style( $h );
 }, 20 );
-add_filter( 'woocommerce_enqueue_styles', function ( $s ) { return is_product() ? array() : $s; } );
+add_filter( 'woocommerce_enqueue_styles', '__return_empty_array' );
 
 /* The design uses body.home / .shop / .page to pick a layout. Match it to WordPress. */
 add_filter( 'body_class', function ( $c ) {
 	$c = array_diff( $c, array( 'home', 'page', 'shop' ) );
-	if ( ! is_product() ) $c[] = 'page';
+	if ( is_front_page() ) $c[] = 'home'; elseif ( ww_is_list() ) $c[] = 'shop'; elseif ( ! is_product() ) $c[] = 'page';
+	if ( is_checkout() ) $c[] = 'ww-co';
 	return $c;
 }, 99 );
 
@@ -125,3 +128,16 @@ function ww_rail( $ids ) {
 		printf( '<a href="%s">%s<b>%s</b><span class="pr"><strong>%s</strong>%s</span><span class="sb">%s</span></a>', esc_url( $p->get_permalink() ), $p->get_image( 'woocommerce_thumbnail', array( 'loading' => 'lazy', 'alt' => '', 'sizes' => '(min-width:768px) 260px, 46vw' ) ), esc_html( $p->get_name() ), esc_html( ww_rs( $n ) ), $o ? ' <s>' . esc_html( ww_rs( $m ) ) . '</s> <em>' . (int) $o . '% off</em>' : '', ww_can( $p ) ? 'Select size' : 'Sold out' );
 	}
 }
+
+require WW_DIR . '/inc/bag.php';
+require WW_DIR . '/inc/shop.php';
+require WW_DIR . '/inc/account.php';
+if ( is_admin() ) require WW_DIR . '/inc/setup.php';
+
+add_filter( 'template_include', function ( $t ) { return is_checkout() ? WW_DIR . '/checkout.php' : $t; }, 100 );
+
+/* Pages made with the old theme's builder: show their text without the builder's codes. */
+add_filter( 'the_content', function ( $h ) {
+	if ( ! str_contains( $h, '[' ) ) return $h;
+	return preg_replace( '#\[/?(ux_\w+|section|row|row_inner|col|col_inner|gap|button|divider|title|text|text_box|accordion|accordion-item|tabgroup|tab|featured_box|share|follow|blog_posts|scroll_to|message_box|lightbox|page_header|logo|block|map|products_pinterest_style|product_lookbook)\b[^\]]*\]#', '', $h );
+}, 12 );
