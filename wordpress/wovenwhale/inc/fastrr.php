@@ -21,13 +21,15 @@ function ww_fr_line( $p, $q, $var = array(), $data = array() ) {
 	$par = $p->get_parent_id() ?: $p->get_id(); $c = wp_get_post_terms( $par, 'product_cat', array( 'fields' => 'ids' ) );
 	return array( 'getId' => $par, 'sku' => $p->get_sku(), 'img' => (string) wp_get_attachment_image_url( $p->get_image_id(), 'full' ), 'get_title' => $p->get_name(), 'quantity' => $q, 'variation_id' => $p->is_type( 'variation' ) ? $p->get_id() : 0, 'original_price' => $p->get_regular_price(), 'price' => $p->get_price() ?: null, 'category' => is_array( $c ) ? implode( ',', $c ) : '', 'custom_attributes' => $x );
 }
+/** The same coupon, as it is written in Fastrr. */
+function ww_fr_code( $c ) { $c = strtoupper( trim( $c ) ); foreach ( explode( ',', ww_v( 'rules', 'money', 'frc' ) ) as $x ) { $x = array_map( 'trim', explode( '=', $x, 2 ) ); if ( isset( $x[1] ) && '' !== $x[1] && strtoupper( $x[0] ) === $c ) return $x[1]; } return $c; }
 add_action( 'wc_ajax_ww_fr', function () {
 	$one = absint( $_POST['only'] ?? 0 ); $i = array(); $bad = array(); $code = ''; // phpcs:ignore
 	if ( ! ww_fastrr() ) wp_send_json( array( 'own' => 1 ) );
 	if ( $one ) { $p = wc_get_product( $one ); if ( $p && $p->is_purchasable() && $p->is_in_stock() && ! $p->is_type( 'variable' ) ) $i[] = ww_fr_line( $p, 1, $p->is_type( 'variation' ) ? $p->get_variation_attributes() : array() ); else $bad[] = $p ? $p->get_name() : 'This product'; }
 	else {
 		foreach ( WC()->cart->get_cart() as $k => $it ) { $p = $it['data']; if ( ! $p->is_in_stock() || ! $p->has_enough_stock( $it['quantity'] ) ) $bad[] = $p->get_name(); else $i[ $k ] = ww_fr_line( $p, $it['quantity'], $it['variation'] ); }
-		$code = strtoupper( (string) ( WC()->cart->get_applied_coupons()[0] ?? '' ) );
+		$code = ww_fr_code( (string) ( WC()->cart->get_applied_coupons()[0] ?? '' ) );
 	}
 	if ( $bad ) wp_send_json( array( 'msg' => $bad[0] . ' has just sold out in that size or number.' ) );
 	wp_send_json( array( 'items' => $i, 'code' => $code ) );
