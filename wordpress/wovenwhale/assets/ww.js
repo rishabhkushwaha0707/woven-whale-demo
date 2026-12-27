@@ -108,7 +108,7 @@ $$('[data-film]').forEach(d=>{const v=$('video',d),b=$('button',d);let stop=calm
 const icon=()=>{pb.classList.toggle('playing',play);$('span',pb).innerHTML='<svg viewBox="0 0 24 24"><path d="'+(play?'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z':'M8 5l11 7-11 7z')+'"/></svg>';pb.setAttribute('aria-label',play?'Pause':'Play')},run=()=>{m.forEach((v,i)=>{if(v.pause&&(i!==si||!on||!play))v.pause()});const v=m[si];if(on&&play&&v.play)v.play().catch(()=>{})},
 to=i=>{si=(i+4)%4;left=0;m.forEach((v,k)=>v.classList.toggle('show',k===si));const v=m[si];if(v.play&&v.readyState)v.currentTime=0;$('.cap h3',st).textContent=C[si][0]+'.';$('.cap p',st).textContent=C[si][1];sg.forEach((s,k)=>s.style.setProperty('--p',k<si?1:0));run()},
 tick=t=>{if(!on)return;const v=m[si],dt=Math.min(100,t-last);last=t;if(play){let p;if(v.play){p=v.duration?v.currentTime/(v.duration+.6):0;if(v.ended){left+=dt;p=(v.duration+left/1000)/(v.duration+.6)}}else{left+=dt;p=left/4000}sg[si].style.setProperty('--p',Math.min(1,p));if(p>=1){if(si===3){play=false;icon()}to(si+1)}}requestAnimationFrame(tick)};
-new IntersectionObserver(e=>{const w=on;on=e[e.length-1].isIntersecting;run();if(on&&!w){last=performance.now();requestAnimationFrame(tick)}},{threshold:.35}).observe(st);pb.onclick=()=>{play=!play;icon();run()};icon();to(0)}}
+new IntersectionObserver(e=>{const w=on;on=e[e.length-1].isIntersecting;if(on)m[0].preload='auto';run();if(on&&!w){last=performance.now();requestAnimationFrame(tick)}},{threshold:.35}).observe(st);pb.onclick=()=>{play=!play;icon();run()};icon();to(0)}}
 const nav=$('.nav'),pj=$('#ww-p');
 nav.classList.add('on');if(!pj)return;
 const P=JSON.parse(pj.textContent);let cur=null;
