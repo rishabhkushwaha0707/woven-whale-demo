@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.3.2' );
+define( 'WW_VER', '0.3.3' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -189,9 +189,9 @@ add_filter( 'wp_get_attachment_image_attributes', function ( $a ) {
 /* After this theme is updated, clear LiteSpeed's saved pages so visitors get the new version at once. */
 add_action( 'upgrader_process_complete', function ( $u, $d ) { if ( 'theme' === ( $d['type'] ?? '' ) ) do_action( 'litespeed_purge_all' ); }, 10, 2 );
 
-/** Hostinger's network may keep a page for 5 minutes, not longer, so new prices, stock and words show soon. */
+/** Hostinger's network must not keep pages: it can hold them for 7 days, with old prices and stock. LiteSpeed still caches them on the server. Photos and files are not affected. */
 add_action( 'template_redirect', function () {
 	if ( headers_sent() || is_user_logged_in() || is_cart() || is_checkout() || is_account_page() || ( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE ) ) return;
 	foreach ( headers_list() as $h ) if ( 0 === stripos( $h, 'cache-control:' ) ) return;
-	header( 'Cache-Control: public, max-age=0, s-maxage=300, must-revalidate' );
+	header( 'Cache-Control: no-cache, must-revalidate, max-age=0' );
 }, 99 );
