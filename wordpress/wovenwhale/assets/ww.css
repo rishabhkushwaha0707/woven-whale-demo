@@ -589,14 +589,14 @@ div.pg{background:var(--ground);min-height:100dvh}div.pg>div{padding:0 0 100px}d
 .ww-page p:empty{display:none}
 .home .ww-2nd{visibility:hidden}@media(hover:hover){.home .ww-2nd{visibility:visible}}
 
-html{margin-top:0!important}.admin-bar .nav{top:46px}@media(min-width:783px){.admin-bar .nav{top:32px}}
+html{margin-top:0!important}.admin-bar .nav.nav{top:46px!important}@media(min-width:783px){.admin-bar .nav.nav{top:32px!important}}
 .ww-form{display:none}.sz button[disabled]{opacity:.42;text-decoration:line-through;cursor:not-allowed}
 .sz button.out{opacity:.45;text-decoration:line-through}
 #info .wp{max-width:1180px;margin:0 auto;padding:28px 18px 64px}#info .wp h1{font-size:28px;margin-bottom:18px}
 #find form{display:flex}#find form input{flex:1}
 .go[aria-busy=true],.buy[aria-busy=true]{opacity:.6;pointer-events:none}
 a.line,a.go,.mu,.eb,#rt,.look a{text-decoration:none}
-@media(max-width:1099px){:is(.single-product,.shop) :is(.ht-ctc,#ht-ctc-chat){display:none!important}}
+@media(max-width:1099px){:is(.single-product,.shop) :is(.ht-ctc,#ht-ctc-chat){display:none!important}}@media(min-width:1100px){.single-product :is(.ht-ctc,#ht-ctc-chat){bottom:78px!important}}
 @media(max-width:782px){body.admin-bar{padding-top:46px}}@media(min-width:783px){body.admin-bar{padding-top:32px}}
 .wmk{display:contents;color:inherit}
 .rail img{height:auto}
