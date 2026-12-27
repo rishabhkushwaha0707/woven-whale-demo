@@ -163,3 +163,5 @@ add_filter( 'wp_get_attachment_image_attributes', function ( $a ) {
 	if ( 'eager' === ( $a['loading'] ?? '' ) ) { $a['data-no-lazy'] = '1'; $a['class'] = trim( ( $a['class'] ?? '' ) . ' skip-lazy' ); }
 	return $a;
 }, 99 );
+/* After this theme is updated, clear LiteSpeed's saved pages so visitors get the new version at once. */
+add_action( 'upgrader_process_complete', function ( $u, $d ) { if ( 'theme' === ( $d['type'] ?? '' ) ) do_action( 'litespeed_purge_all' ); }, 10, 2 );
