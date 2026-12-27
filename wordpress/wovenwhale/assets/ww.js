@@ -90,7 +90,7 @@ $$('[data-sure]').forEach(a=>a.addEventListener('click',e=>{if(a.dataset.ok)retu
  F.addEventListener('change',e=>{if(e.target.name==='payment_method'){lab();J(document.body).trigger('update_checkout')}});
  J(document.body).on('updated_checkout',lab).on('checkout_error',()=>{const e=$('.woocommerce-NoticeGroup-checkout,.woocommerce-error');if(e&&!$('#kerr').contains(e))$('#kerr').replaceChildren(e);scrollTo(0,0)});
  const sv=()=>{try{sessionStorage.setItem('ww-ad',JSON.stringify(Object.keys(R).concat('billing_address_2').reduce((o,n)=>(o[n]=v(n),o),{})))}catch{}};F.addEventListener('input',sv);try{const o=JSON.parse(sessionStorage.getItem('ww-ad')||'{}');for(const n in o)if(f(n)&&!v(n)&&o[n])f(n).value=o[n]}catch{}
- Object.keys(R).forEach(n=>f(n)&&v(n)&&chk(n,1));pin();$('#ks').open=innerWidth>=768;lab()}}
+ {const t=f('billing_phone'),d=t.value.replace(/\D/g,'');if(d.length>10)t.value=d.slice(-10)}Object.keys(R).forEach(n=>f(n)&&v(n)&&chk(n,1));pin();$('#ks').open=innerWidth>=768;lab()}}
 if($('[data-openbag]'))bagGo();if($('[data-openwish]'))wishGo();
 /* computer: Shop All panel */
 {const m=$('#mega'),t=$('.mgt'),b=$('#mgb'),n=$('.nav');if(m&&t){let h;const set=v=>{clearTimeout(h);m.inert=!v;n.classList.toggle('mo',v);b.setAttribute('aria-expanded',v)};

@@ -594,7 +594,8 @@ html{margin-top:0!important}.admin-bar .nav{top:46px}@media(min-width:783px){.ad
 #find form{display:flex}#find form input{flex:1}
 .go[aria-busy=true],.buy[aria-busy=true]{opacity:.6;pointer-events:none}
 a.line,a.go,.mu,.eb,#rt,.look a{text-decoration:none}
-.single-product :is(.ht-ctc,#ht-ctc-chat){display:none!important}
+@media(max-width:1099px){:is(.single-product,.shop) :is(.ht-ctc,#ht-ctc-chat){display:none!important}}
+@media(max-width:782px){body.admin-bar{padding-top:46px}}
 .wmk{display:contents;color:inherit}
 .rail img{height:auto}
 .cl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.cl button{height:38px;padding:0 15px;border-radius:19px;box-shadow:inset 0 0 0 1px var(--line);font-size:13.500px}.cl [aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--buy);color:var(--buy);font-weight:500}.clp{margin-bottom:16px}

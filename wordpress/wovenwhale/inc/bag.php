@@ -4,6 +4,7 @@ defined( 'ABSPATH' ) || exit;
 
 /* ---------- store rules ---------- */
 const WW_ONLINE_OFF = 5;   // percent off when the customer pays online
+const WW_COD_FEE    = 99;  // added for cash on delivery, on top of any delivery charge
 const WW_FREE_FROM  = 999; // free delivery from this amount
 function ww_online( $n ) { return round( $n * ( 100 - WW_ONLINE_OFF ) / 100 ); }
 function ww_coupons() { return array( 'woven10' => array( 10, 1499 ), 'woven15' => array( 15, 2499 ), 'woven20' => array( 20, 3499 ) ); }
@@ -31,6 +32,14 @@ add_action( 'woocommerce_cart_calculate_fees', function ( $cart ) {
 	$sum = $cart->get_cart_contents_total() + $cart->get_cart_contents_tax();
 	if ( $sum > 0 ) $cart->add_fee( 'Paid online, ' . WW_ONLINE_OFF . '% off', -round( $sum * WW_ONLINE_OFF / 100 ), false );
 }, 5 );
+/* Cash on delivery fee. Skipped if a plugin has already added one. */
+add_action( 'woocommerce_cart_calculate_fees', function ( $cart ) {
+	if ( ( is_admin() && ! wp_doing_ajax() ) || 'cod' !== ww_method() || $cart->is_empty() ) return;
+	foreach ( $cart->get_fees() as $f ) if ( $f->amount > 0 && preg_match( '/cod|cash/i', $f->name ) ) return;
+	$cart->add_fee( 'Cash on delivery fee', WW_COD_FEE, false );
+}, 9999 );
+/* Whole rupees everywhere, so a coupon never leaves paise on the bill. */
+add_filter( 'wc_get_price_decimals', fn() => 0, 99 );
 /* When delivery is free, do not also offer the paid one. */
 add_filter( 'woocommerce_package_rates', function ( $r ) {
 	$f = array_filter( $r, fn( $x ) => 'free_shipping' === $x->get_method_id() );
@@ -84,7 +93,7 @@ function ww_bag() {
 <?php $in = array_column( $c->get_cart(), 'product_id' ); $t = null; foreach ( $x as $q ) if ( 'natural-ivory-linen-trousers' === $q['slug'] ) $t = $q;
 	if ( $t && $t['in'] && ! in_array( $t['id'], $in, true ) ) : ?><section class="tl" id="ups" aria-label="Complete the look"><h3>Complete the look</h3><div class="up"><?php echo wp_get_attachment_image( $t['i'], 'woocommerce_thumbnail', false, array( 'alt' => '' ) ); ?><div><b><?php echo esc_html( $t['n'] ); ?></b><p class="pr"><strong><?php echo ww_rs( $t['p'] ); ?></strong><?php if ( $t['o'] ) echo ' <s>' . ww_rs( $t['m'] ) . '</s> <em>' . $t['o'] . '% off</em>'; ?></p><div class="sel"><label>Waist<select id="uw"><?php foreach ( $t['z'] as $q ) if ( $q[2] && in_array( $q[3], array( '', 'natural-ivory' ), true ) ) echo '<option value="' . (int) $q[0] . '">' . esc_html( $q[1] ) . '</option>'; ?></select></label><button type="button" id="ua">Add</button></div></div></div></section><?php endif; ?></div>
 <div class="pgs" id="sum"><?php echo ww_coupon_box( $s ); if ( $on && isset( $g['cod'] ) ) : ?>
-<section class="tl"><h3>Payment</h3><div class="pay" role="group" aria-label="Payment"><button type="button" data-pm="<?php echo esc_attr( $on ); ?>" aria-pressed="<?php echo 'cod' !== $m ? 'true' : 'false'; ?>"><b>Pay online</b><span>Save <?php echo ww_rs( round( ( $s['now'] - $s['cp'] ) * WW_ONLINE_OFF / 100 ) ); ?></span></button><button type="button" data-pm="cod" aria-pressed="<?php echo 'cod' === $m ? 'true' : 'false'; ?>"><b>Cash on delivery</b>₹99 fee</button></div></section><?php endif; ?>
+<section class="tl"><h3>Payment</h3><div class="pay" role="group" aria-label="Payment"><button type="button" data-pm="<?php echo esc_attr( $on ); ?>" aria-pressed="<?php echo 'cod' !== $m ? 'true' : 'false'; ?>"><b>Pay online</b><span>Save <?php echo ww_rs( round( ( $s['now'] - $s['cp'] ) * WW_ONLINE_OFF / 100 ) ); ?></span></button><button type="button" data-pm="cod" aria-pressed="<?php echo 'cod' === $m ? 'true' : 'false'; ?>"><b>Cash on delivery</b>₹<?php echo WW_COD_FEE; ?> fee</button></div></section><?php endif; ?>
 <section class="tl" id="pd"><h3>Price details (<?php echo (int) $s['n'] . ( 1 === $s['n'] ? ' item' : ' items' ); ?>)</h3><?php echo ww_price_rows( $s, true ); ?></section>
 <p class="soft fine"><button type="button" data-open="exch">Exchange in 3 days, courier cost shared</button></p>
 <div class="pgf"><p><strong><?php echo ww_rs( $s['tot'] ); ?></strong><span id="sav"><?php echo (int) $s['n'] . ( 1 === $s['n'] ? ' item' : ' items' ); ?></span></p><a class="go" href="<?php echo esc_url( wc_get_checkout_url() ); ?>">Continue</a></div></div></div></div>
