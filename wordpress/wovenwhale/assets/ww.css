@@ -587,6 +587,18 @@ div.pg{background:var(--ground);min-height:100dvh}div.pg>div{padding:0 0 100px}d
 .vh3,.screen-reader-text{}.screen-reader-text{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .wp.doc{max-width:760px!important}.wp.doc :is(h2,h3){margin:26px 0 8px}.wp.doc p{margin:0 0 12px}.wp.doc img{height:auto}
 .ww-page p:empty{display:none}
+/* checkout: full width, and gaps between the boxes */
+#pay#pay{max-width:none}main .fd{margin:0 0 10px!important;border-top:0}#pay .st3{padding-top:6px}@media(min-width:783px){.admin-bar #pay .pgh{top:32px}.admin-bar #pay .st3{top:87px}}
+@media(min-width:768px){#pay .kg0{max-width:1080px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;padding-inline:20px}#pay .pgh{padding-inline:max(16px,calc(50vw - 530px))}}
+/* bag page: the whole page, not a panel over an empty one */
+.woocommerce-cart #info{padding:0;background:var(--ground)}.woocommerce-cart #info #bag#bag{position:static;display:block;width:100%!important;height:auto;min-height:60vh;overflow:visible;transform:none!important;border-radius:0!important;box-shadow:none;border:0;outline:0;padding:0;color:inherit;transition:none}
+.woocommerce-cart #bag#bag .pgh{position:static;background:none;box-shadow:none;border:0}.woocommerce-cart #bag#bag .pgg{width:100%;margin:0 auto}
+@media(min-width:900px){.woocommerce-cart #bag#bag .pgh{width:100%;max-width:1080px;margin:14px auto 0;padding-inline:10px}.woocommerce-cart #bag#bag .pgg{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;max-width:1080px;padding:0 10px 50px;align-items:start}.woocommerce-cart #bag#bag .pgs{display:block;position:sticky;top:96px}.woocommerce-cart #bag#bag .pgf{position:static;margin:8px 0 0;border-radius:var(--tile);box-shadow:none}.woocommerce-cart #bag#bag .pgg:has(#empty){display:block;max-width:640px}}
+#bag:focus,#bag:focus-visible,#wish:focus,#menu:focus{outline:0}html:has(#bag:modal,#wish:modal,#menu:modal){overflow:hidden}
+/* size bar on the listing: stays in place on computers, clears the admin bar on phones */
+.admin-bar #shop .qs{top:calc(122px + var(--pv,0px))!important}@media(min-width:768px){#shop#shop .qs{position:relative;top:0!important;background:none}}
+/* big name at the bottom of the footer */
+.fbig{margin:0!important;padding:10px 0 0;overflow:hidden;text-align:center;font:300 15.6vw/.98 var(--head);letter-spacing:-.045em;white-space:nowrap;color:#e9e6da;user-select:none}
 .home .ww-2nd{visibility:hidden}@media(hover:hover){.home .ww-2nd{visibility:visible}}
 
 html{margin-top:0!important}.admin-bar .nav.nav{top:46px!important}@media(min-width:783px){.admin-bar .nav.nav{top:32px!important}}
