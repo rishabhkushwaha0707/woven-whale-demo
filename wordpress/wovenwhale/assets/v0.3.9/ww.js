@@ -1,0 +1,151 @@
+/* Woven Whale theme */
+(()=>{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],rs=n=>'₹'+Number(n).toLocaleString('en-IN');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,open=d=>{if(d&&!d.open)d.showModal()};
+const dayf=k=>{const t=new Date;while(k>0){t.setDate(t.getDate()+1);if(t.getDay())k--}return t.toLocaleDateString('en-IN',{day:'numeric',month:'short'})};
+let tt;const toast=t=>{const e=$('#toast');e.textContent=t;try{e.hidePopover()}catch{}try{e.showPopover()}catch{}requestAnimationFrame(()=>e.classList.add('on'));clearTimeout(tt);tt=setTimeout(()=>{e.classList.remove('on');setTimeout(()=>{try{e.hidePopover()}catch{}},300)},2600)};
+addEventListener('click',e=>{const T=s=>e.target.closest&&e.target.closest(s);let b;
+  if(b=T('[data-open]')){const d=document.getElementById(b.dataset.open);if(!d)return;e.preventDefault();if(d.id!=='off'&&d.id!=='exch')$$('dialog[open]').forEach(x=>x!==d&&!x.closest('#info')&&x.close());if(d.id==='bag')bagGo();else if(d.id==='wish')wishGo();else open(d);if(d.id==='find')$('#q').focus()}
+  else if(T('#mf')){$('#menu').close();open($('#find'));$('#q').focus()}
+  else if(T('[data-x]'))T('dialog').close();
+  else if(b=T('[data-q]')){$('#q').value=b.dataset.q;$('#find form').submit()}
+  else if(b=T('[data-mt]')){$$('[data-mt]').forEach(x=>x.setAttribute('aria-pressed',x===b));$$('#menu .mp').forEach((m,i)=>m.hidden=i!=b.dataset.mt)}
+  else if(e.target.tagName==='DIALOG')e.target.close()});
+const post=async(ep,o)=>{const f=new FormData;for(const k in o)f.append(k,o[k]);const r=await fetch(WW.ajax.replace('%%endpoint%%',ep),{method:'POST',body:f,credentials:'same-origin'}),t=await r.text();return JSON.parse(t.slice(t.indexOf('{')))};
+const cnt=n=>{const c=$('#count');if(c)c.textContent=n||''};
+/* add to bag: WooCommerce's own request, so its plugins hear about it */
+const add=async(id,q=1)=>{const j=await post('add_to_cart',{product_id:id,quantity:q});if(j.error||!j.fragments)throw 0;return j};
+const done=j=>{for(const k in j.fragments||{})if(/^#count$/.test(k))$$(k).forEach(e=>e.outerHTML=j.fragments[k]);if(window.jQuery)jQuery(document.body).trigger('added_to_cart',[j.fragments,j.cart_hash])};
+const busy=(b,v)=>v?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy');
+/* ---------- bag ---------- */
+const B=$('#bag'),paint=j=>{$('#bagin').outerHTML=j.html;cnt(j.count)};
+const bag=async(op,key='',val='')=>{B.setAttribute('aria-busy','true');try{const j=await post('ww_bag',{op,key,val});paint(j);if(j.msg)toast(j.msg);return j}catch{toast('That did not work. Please try again.')}finally{B.removeAttribute('aria-busy')}};
+const cartPg=!!$('[data-openbag]');if(cartPg)$('#info').replaceChildren(Object.assign(document.createElement('h1'),{className:'vh',textContent:'Your bag'}),B);
+const bagGo=()=>{if(cartPg){if(!B.open)B.show();scrollTo(0,0)}else open(B);return bag('get')};
+B.addEventListener('change',e=>{const t=e.target;if(t.dataset.bq)bag('qty',t.dataset.bq,t.value);else if(t.dataset.bz)bag('size',t.dataset.bz,t.value)});
+B.addEventListener('click',async e=>{const T=s=>e.target.closest(s);let b;if(b=T('[data-rm]'))bag('rm',b.dataset.rm);else if(b=T('[data-mv]')){if(!wish.includes(+b.dataset.id))heart(+b.dataset.id);bag('rm',b.dataset.mv)}else if(b=T('[data-pm]'))bag('pay','',b.dataset.pm);else if(b=T('[data-cr]'))bag('nocoupon','',b.dataset.cr);
+  else if(b=T('#ua')){busy(b,1);try{done(await add($('#uw').value));toast('Added to your bag')}catch{toast('Could not add it.')}bag('get')}});
+const coupon=async c=>{$('#oe').textContent='';const co=document.body.classList.contains('ww-co');const j=co?await post('ww_bag',{op:'coupon',val:c}):await bag('coupon','',c);if(!j)return;if(j.ok){$('#off').close();if(co){toast(j.msg);jQuery(document.body).trigger('update_checkout')}else if(!B.open)toast(c.toUpperCase()+' applied to your bag')}else $('#oe').textContent=j.msg};
+addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ca]');if(b)coupon(b.dataset.ca)});
+$('#ocf').onsubmit=e=>{e.preventDefault();const v=$('#ocode').value.trim();if(v)coupon(v)};
+B.addEventListener('close',()=>{if(cartPg)location.href=WW.shop});
+/* ---------- wishlist ---------- */
+let wish=[];try{wish=JSON.parse(localStorage.getItem('ww-wl')||'[]')}catch{}
+const marks=()=>$$('[data-h]').forEach(b=>b.setAttribute('aria-pressed',wish.includes(+b.dataset.h))),keep=()=>{try{localStorage.setItem('ww-wl',JSON.stringify(wish))}catch{}marks()};
+const heart=id=>{const h=wish.includes(id);wish=h?wish.filter(x=>x!==id):[id,...wish];keep();toast(h?'Removed from wishlist':'Saved to your wishlist');if(document.body.classList.contains('logged-in'))post('ww_wish',{ids:wish.join(','),save:1}).catch(()=>{});return !h};
+const wishGo=async()=>{open($('#wish'));$('#we').hidden=wish.length>0;try{const j=await post('ww_wish',{ids:wish.join(',')});wish=j.ids;keep();$('#wr').innerHTML=j.html;marks();$('#we').hidden=!!j.html}catch{}};
+addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-h]');if(!b)return;e.preventDefault();const on=heart(+b.dataset.h);if(!on&&b.closest('#wr')){b.closest('.lc').remove();$('#we').hidden=wish.length>0}});marks();
+/* ---------- quick add from a card ---------- */
+{const Q=$('#qk'),qb=$('#qb');let sel=0;addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-qa]');if(!b)return;const c=b.closest('.lc'),z=JSON.parse(c.dataset.z||'[]'),a=$('a',c);sel=0;
+  if(!z.length){busy(b,1);add(c.dataset.id).then(j=>{done(j);toast('Added to your bag')},()=>toast('Could not add it.')).finally(()=>busy(b,0));return}
+  const cols=[...new Set(z.map(x=>x[3]))];if(cols.length>1){location.href=a.href;return}
+  $('#qk-t').innerHTML='<span class="fw">Choose</span> your size';qb.innerHTML='<div class="qi"><span></span><div><b></b><small></small><span class="pr"></span><a>See full details</a></div></div><div class="zq" role="group" aria-label="Size"></div><p class="qh"><span id="qt">Tap to choose</span></p><button type="button" class="go off" id="qg">Select a size</button><p class="qx">Exchange in 3 days, courier cost shared</p>';
+  const im=$('img',a).cloneNode();im.removeAttribute('sizes');im.sizes='78px';$('.qi>span',qb).replaceWith(im);$('.qi b',qb).textContent=$('.tx b',c).textContent;$('.qi small',qb).textContent=$('.tx small',c).textContent;$('.qi .pr',qb).innerHTML=$('.pr',c).innerHTML;$('.qi a',qb).href=a.href;
+  z.forEach(x=>{const k=document.createElement('button');k.type='button';k.textContent=x[1];k.dataset.qz=x[0];k.disabled=!x[2];k.setAttribute('aria-pressed','false');$('.zq',qb).append(k)});$$('dialog[open]').forEach(d=>d.close());open(Q)});
+ Q.addEventListener('click',async e=>{const k=e.target.closest('[data-qz]'),g=e.target.closest('#qg');if(k){sel=k.dataset.qz;$$('[data-qz]',Q).forEach(x=>x.setAttribute('aria-pressed',x===k));$('#qt').textContent='Size '+k.textContent;const q=$('#qg');q.classList.remove('off');q.textContent='Add to bag'}
+  else if(g){if(!sel){const z=$('.zq',Q);z.classList.remove('shk');void z.offsetWidth;z.classList.add('shk');return}busy(g,1);try{done(await add(sel));Q.close();bagGo()}catch{busy(g,0);toast('Could not add it. It may have just sold out.')}}})}
+/* account: sign in or new */
+{const A=$('.aw1');if(A){const E=$$('form.ai',A);let tab=$('[data-at="1"]',A)?.getAttribute('aria-pressed')==='true'?1:0,mail=!!$('.woocommerce-error,.is-error');const O=[];
+ const draw=()=>{$$('[data-at]',A).forEach(x=>x.setAttribute('aria-pressed',+x.dataset.at===tab));E.forEach((f,i)=>{f.removeAttribute('style');f.hidden=i!==tab||(!!O[i]&&!mail)});O.forEach((o,i)=>{if(o)o.hidden=i!==tab||mail})};
+ /* SMS Alert prints its mobile forms at the end of the page: bring them here */
+ const otp=()=>{['.loginwithotp','.signupwithmobile'].forEach((c,i)=>{const o=$(c);if(!o||O[i]||!E[i])return;$$(c).forEach(x=>x!==o&&x.remove());O[i]=o;o.classList.add('tl','otpf');E[i].before(o);const l=$('label',o),t=$('input[type=tel]',o);if(l&&t){l.textContent='Mobile number';if(!t.id)t.id='otp_m'+i;l.htmlFor=t.id;t.autocomplete='tel-national';t.inputMode='numeric'}const b=$('.button__text',o);if(b)b.textContent=i?'Create account with OTP':'Send OTP';
+   const k=(x,w)=>{const a=document.createElement('button');a.type='button';a.className='lk otps';a.textContent=w;a.onclick=()=>{mail=!mail;draw()};x.append(a)};if(!i){k(o,'Use email and password');k(E[i],'Use mobile OTP')}});draw()};
+ $$('[data-at]',A).forEach(b=>b.onclick=()=>{tab=+b.dataset.at;if(tab)mail=false;draw()});otp();document.addEventListener('DOMContentLoaded',otp);addEventListener('load',()=>setTimeout(()=>{otp();draw()},50))}}
+$$('[data-sure]').forEach(a=>a.addEventListener('click',e=>{if(a.dataset.ok)return;e.preventDefault();a.dataset.ok=1;a.textContent='Tap again to cancel the order';toast(a.dataset.sure)}));
+{const n=$('.nav'),f=()=>n.classList.toggle('sc',scrollY>40);addEventListener('scroll',f,{passive:true});f()}
+/* ---------- shop ---------- */
+{const S=$('#shop');if(S){const L=$$('#lg .lc'),st={cat:S.dataset.cat,sort:S.dataset.sort,size:new Set,col:new Set,pr:new Set,stock:new Set,n:24};L.forEach((c,i)=>{c._i=i;c._z=JSON.parse(c.dataset.z||'[]').filter(z=>z[2]).map(z=>z[1])});
+ const u=new URLSearchParams(location.search);(u.get('colour')||'').split(',').filter(Boolean).forEach(x=>st.col.add(x));
+ const wm=document.createElement('div');wm.id='lm';$('#lmore').replaceWith(wm);
+ const inCat=(d,c)=>!c||(c==='sale'?d.sale==='1':['shirt','kurta','trouser'].includes(c)?d.k===c:d.c===c),
+ hit=c=>{const d=c.dataset,p=+d.p;return inCat(d,st.cat)&&(!st.size.size||c._z.some(z=>st.size.has(z)))&&(!st.col.size||st.col.has(d.col))&&(!st.pr.size||[...st.pr].some(r=>{const[a,b]=r.split('-');return p>=a&&p<=b}))&&(!st.stock.size||d.in==='1')},
+ by={rec:(a,b)=>a._i-b._i,best:(a,b)=>b.dataset.s-a.dataset.s,new:(a,b)=>b.dataset.d-a.dataset.d,low:(a,b)=>a.dataset.p-b.dataset.p,high:(a,b)=>b.dataset.p-a.dataset.p,off:(a,b)=>b.dataset.o-a.dataset.o},
+ nm=(f,v)=>($(`#fp [data-f="${f}"][data-v="${CSS.escape(v)}"]>span:not(.wh):not(.cd)`)||{firstChild:{textContent:v}}).firstChild.textContent,
+ go=()=>{const l=L.filter(hit).sort((a,b)=>b.dataset.in-a.dataset.in||by[st.sort](a,b)||a._i-b._i),G=$('#lg');L.forEach(c=>c.hidden=true);l.forEach((c,i)=>{G.append(c);c.hidden=i>=st.n});
+  $('#lc').textContent=l.length+(l.length===1?' product':' products');$('#lnone').hidden=l.length>0;const v=Math.min(st.n,l.length);wm.innerHTML=l.length>v?`<p>You have seen ${v} of ${l.length}</p><i style="--p:${v/l.length*100}%"></i><button type="button" data-more>Show more</button>`:'';
+  const chips=['size','col','pr','stock'].flatMap(f=>[...st[f]].map(v=>[f,v]));$('#lap').innerHTML='';chips.forEach(([f,v])=>{const b=document.createElement('button');b.type='button';b.dataset.f=f;b.dataset.v=v;b.innerHTML='<span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';b.firstChild.textContent=nm(f,v);b.setAttribute('aria-label','Remove '+b.textContent);$('#lap').append(b)});if(chips.length>1)$('#lap').insertAdjacentHTML('beforeend','<button type="button" class="cl" data-fxx>Clear all</button>');
+  $$('.fc').forEach(e=>e.textContent=chips.length||'');$$('[data-f]').forEach(b=>b.closest('#lap')||b.setAttribute('aria-pressed',b.dataset.f==='cat'?b.dataset.v===st.cat:st[b.dataset.f].has(b.dataset.v)));$('#fs').textContent=`Show ${l.length} product${l.length===1?'':'s'}`;$$('[data-so]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.so===st.sort));$('.so1').textContent=$(`[data-so="${st.sort}"]`).textContent;
+  $$('#lcat [data-cat]').forEach(a=>a.dataset.cat===st.cat?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))};
+ addEventListener('click',e=>{const T=s=>e.target.closest&&e.target.closest(s);let b;
+  if(b=T('#shop [data-f],#flt [data-f]')){const f=b.dataset.f,v=b.dataset.v;if(f==='cat')st.cat=v;else st[f].has(v)?st[f].delete(v):st[f].add(v);st.n=24;go()}
+  else if(T('[data-fxx],#fx')){['size','col','pr','stock'].forEach(f=>st[f].clear());st.cat=S.dataset.cat;go()}else if(b=T('[data-more]')){st.n+=24;go()}else if(T('#fs'))$('#flt').close();
+  else if(b=T('[data-so]')){st.sort=b.dataset.so;$('#srt').close();go()}else if(b=T('[data-ft]')){$$('[data-ft]').forEach(x=>x.setAttribute('aria-pressed',x===b));$$('[data-fp]').forEach(x=>x.hidden=x.dataset.fp!==b.dataset.ft)}});go()}}
+/* ---------- homepage ---------- */
+{const H=$('#home');if(H){const hov=matchMedia('(hover:hover)').matches,ok=()=>toast('WOVEN10 copied. Use it in your bag');
+ H.addEventListener('click',e=>{const t=q=>e.target.closest(q);let b;if(b=t('[data-el]')){const i=+b.dataset.el;$$('[data-el]',H).forEach((x,k)=>{x.setAttribute('aria-pressed',k===i);x.classList.toggle('ring-2',k===i);x.classList.toggle('ring-[#1D1B16]',k===i)});$$('[data-lt]',H).forEach((x,k)=>x.hidden=k!==i);$$('[data-lp]',H).forEach((x,k)=>x.hidden=k!==i);$('#e3b').style.cssText=`width:${(i+1)*20}%;background:${i===4?'#B8A988':b.dataset.c}`;$('#e3g').href=WW.shop+'?colour='+['blue','green,black','brown','red,pink','white,beige'][i]}
+  else if(b=t('[data-en]')){const r=$('.no-scrollbar',b.closest('.min-w-0'));r.scrollBy({left:b.dataset.en*(r.firstElementChild.offsetWidth+12)*(r.clientWidth>900?2:1),behavior:calm?'auto':'smooth'})}
+  else if(t('[data-ecp]')){try{navigator.clipboard.writeText('WOVEN10').then(ok,()=>toast('Your code is WOVEN10'))}catch{toast('Your code is WOVEN10')}}});
+ if(!hov){const o=new IntersectionObserver(l=>l.forEach(e=>e.target.classList.toggle('lit',e.isIntersecting)),{rootMargin:'-32% 0px -32% 0px'});$$('.clr',H).forEach(m=>o.observe(m.parentElement))}
+ $$('.animate-marquee',H).forEach(m=>new IntersectionObserver(l=>m.style.animationPlayState=l[0].isIntersecting?'running':'paused').observe(m));
+ const T=$('#eh'),X=$$('[data-es]',T),D=$$('[data-ed]',T),P=$('#epa');let i=0,stop=calm,tm=0,vis=true,x0=0;
+ const pf=()=>{P.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(stop?'M8 5l11 7-11 7z':'M9 6v12M15 6v12')+'"/></svg>';P.setAttribute('aria-label',stop?'Play banners':'Pause banners')},g=n=>{i=(n+X.length)%X.length;X.forEach((s,k)=>{const on=k===i;s.classList.toggle('is-active',on);s.inert=!on;s.style.opacity=on?1:0;s.style.zIndex=on?10:0});D.forEach((d,k)=>{d.setAttribute('aria-current',k===i);d.firstElementChild.style.cssText=k===i?'width:40px':'width:12px;opacity:.5'})},
+ run=()=>{clearInterval(tm);if(!stop)tm=setInterval(()=>{if(vis&&!document.hidden&&!$('dialog[open]'))g(i+1)},6000)},hold=()=>{stop=true;pf();run()};
+ D.forEach((d,k)=>d.onclick=()=>{hold();g(k)});P.onclick=()=>{stop=!stop;pf();run()};T.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});T.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>45){hold();g(i+(d<0?1:-1))}},{passive:true});new IntersectionObserver(l=>vis=l[0].isIntersecting).observe(T);g(0);pf();run();
+ const io=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){x.target.classList.add('is-in');io.unobserve(x.target)}}),{rootMargin:'0px 0px -6% 0px'});$$('.reveal',H).forEach(x=>io.observe(x))}}
+/* ---------- checkout ---------- */
+{const F=$('form.checkout');if(F&&window.jQuery){const J=jQuery,f=n=>F.elements[n],v=n=>(f(n)?.value||'').trim(),R={billing_first_name:[x=>x.length>1,'Please enter your name.'],billing_phone:[x=>/^[6-9]\d{9}$/.test(x.replace(/\D/g,'').slice(-10)),'Please enter a 10-digit mobile number.'],billing_postcode:[x=>/^[1-8]\d{5}$/.test(x),'Please enter a 6-digit PIN code.'],billing_city:[x=>x.length>1,'Please enter your city.'],billing_state:[x=>x,'Please choose your state.'],billing_address_1:[x=>x.length>4,'Please enter your house and street.'],billing_email:[x=>x?/^\S+@\S+\.\S+$/.test(x):!f('ww_account')?.checked,()=>v('billing_email')?'Please check the email address.':'Please add your email, or untick "Create an account".']};
+ const chk=(n,quiet)=>{const ok=!!R[n][0](v(n)),d=$(`[data-fd="${n}"]`);if(!d)return ok;d.classList.toggle('fok',ok&&!!v(n));if(!quiet||ok){d.classList.toggle('fno',!ok);$('#e_'+n).textContent=ok?'':typeof R[n][1]==='string'?R[n][1]:R[n][1]();f(n).setAttribute('aria-invalid',!ok)}return ok};
+ const ST={11:'DL',12:'HR',13:'HR',14:'PB',15:'PB',16:'CH',17:'HP',18:'JK',19:'JK',20:'UP',21:'UP',22:'UP',23:'UP',24:'UK',25:'UP',26:'UP',27:'UP',28:'UP',30:'RJ',31:'RJ',32:'RJ',33:'RJ',34:'RJ',36:'GJ',37:'GJ',38:'GJ',39:'GJ',40:'MH',41:'MH',42:'MH',43:'MH',44:'MH',45:'MP',46:'MP',47:'MP',48:'MP',49:'CG',50:'TS',51:'AP',52:'AP',53:'AP',56:'KA',57:'KA',58:'KA',59:'KA',60:'TN',61:'TN',62:'TN',63:'TN',64:'TN',67:'KL',68:'KL',69:'KL',70:'WB',71:'WB',72:'WB',73:'WB',74:'WB',75:'OR',76:'OR',77:'OR',78:'AS',80:'BR',81:'BR',82:'BR',83:'JH',84:'BR',85:'BR'};
+ const pin=()=>{const z=v('billing_postcode'),k=$('#kd'),ok=/^[1-8]\d{5}$/.test(z);k.hidden=!ok;if(!ok)return;const a=/^(110|400|700|600|560|500)/.test(z)?[4,7]:/^(19|79|737|744)/.test(z)?[8,12]:[6,10];k.textContent=`Arrives ${dayf(a[0])} to ${dayf(a[1])}`;const s=ST[z.slice(0,2)],o=f('billing_state');if(s&&!o.dataset.t){const q=[s,{TS:'TG',OR:'OD',CG:'CT',UK:'UT'}[s]].find(c=>[...o.options].some(x=>x.value===c));if(q){o.value=q;chk('billing_state')}}};
+ f('billing_state').addEventListener('change',e=>{e.target.dataset.t=1});f('billing_postcode').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6);if(e.target.value.length===6){chk('billing_postcode');pin();J(document.body).trigger('update_checkout')}});f('billing_phone').addEventListener('input',e=>e.target.value=e.target.value.replace(/[^\d+ ]/g,''));
+ f('ww_account')?.addEventListener('change',()=>chk('billing_email'));
+ Object.keys(R).forEach(n=>f(n)&&f(n).addEventListener('blur',()=>v(n)&&chk(n)));
+ let step=1;const K=$('#kgo'),lab=()=>{const c=$('[name=payment_method]:checked');K.textContent=step===1?'Continue to payment':!c||c.value==='cod'?'Place order':'Pay '+$('#ktt').textContent},
+ show=(n,push)=>{step=n;$('#kerr').replaceChildren();$('#k1').hidden=n!==1;$('#k2').hidden=n!==2;$('#s1').className=n===1?'on':'dn';$('#s2').className=n===2?'on':'';if(n===2){const d=$('#kaa');d.replaceChildren();const a=document.createElement('b'),p=document.createElement('p');a.textContent=v('billing_first_name');p.textContent=[v('billing_address_1'),v('billing_address_2'),v('billing_city'),f('billing_state').selectedOptions[0]?.text].filter(Boolean).join(', ')+' '+v('billing_postcode')+', +91 '+v('billing_phone').replace(/\D/g,'').slice(-10);d.append(a,p)}lab();if(push)history.pushState({k:n},'');scrollTo(0,0)};
+ K.onclick=()=>{if(step===1){const bad=Object.keys(R).filter(n=>f(n)&&!chk(n));if(bad.length){f(bad[0]).focus();return}show(2,true)}else $('#place_order').click()};
+ $('#kch').onclick=()=>history.state?.k===2?history.back():show(1);addEventListener('popstate',()=>show(history.state?.k===2?2:1));F.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input')&&step===1){e.preventDefault();K.click()}});
+ F.addEventListener('change',e=>{if(e.target.name==='payment_method'){lab();J(document.body).trigger('update_checkout')}});
+ J(document.body).on('updated_checkout',lab).on('checkout_error',()=>{const e=$('.woocommerce-NoticeGroup-checkout,.woocommerce-error');if(e&&!$('#kerr').contains(e))$('#kerr').replaceChildren(e);
+  /* an address problem: go back to the address and mark the exact box */
+  const L=$$('#kerr li'),M=L.map(l=>[l,l.dataset.id&&$('#e_'+l.dataset.id)?l.dataset.id:'']).filter(x=>x[1]);
+  if(M.length){if(step===2)show(1);M.forEach(([l,n])=>{chk(n,1);const d=$(`[data-fd="${n}"]`);d.classList.remove('fok');d.classList.add('fno');$('#e_'+n).textContent=l.textContent.trim();f(n).setAttribute('aria-invalid',true);l.remove()});if(M.length===L.length)$('#kerr').replaceChildren();f(M[0][1]).focus();return}
+  scrollTo(0,0)});
+ const sv=()=>{try{sessionStorage.setItem('ww-ad',JSON.stringify(Object.keys(R).concat('billing_address_2').reduce((o,n)=>(o[n]=v(n),o),{})))}catch{}};F.addEventListener('input',sv);try{const o=JSON.parse(sessionStorage.getItem('ww-ad')||'{}');for(const n in o)if(f(n)&&!v(n)&&o[n])f(n).value=o[n]}catch{}
+ {const t=f('billing_phone'),d=t.value.replace(/\D/g,'');if(d.length>10)t.value=d.slice(-10)}Object.keys(R).forEach(n=>f(n)&&v(n)&&chk(n,1));pin();$('#ks').open=innerWidth>=768;lab()}}
+if(cartPg)bagGo();if($('[data-openwish]'))wishGo();
+/* computer: Shop All panel */
+{const m=$('#mega'),t=$('.mgt'),b=$('#mgb'),n=$('.nav');if(m&&t){let h;const set=v=>{clearTimeout(h);m.inert=!v;n.classList.toggle('mo',v);b.setAttribute('aria-expanded',v)};
+  const late=v=>{clearTimeout(h);h=setTimeout(()=>set(v),v?90:220)};if(matchMedia('(hover:hover)').matches)for(const x of[t,m]){x.addEventListener('mouseenter',()=>late(true));x.addEventListener('mouseleave',()=>late(false))}
+  b.onclick=()=>set(m.inert);addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.inert){set(false);b.focus()}});addEventListener('click',e=>{if(!m.inert&&!e.target.closest('#mega,.mgt'))set(false)})}}
+/* footer groups stay open on larger screens */
+{const q=matchMedia('(min-width:768px)'),f=()=>$$('.fd').forEach(d=>d.open=q.matches);f();q.addEventListener('change',f);addEventListener('click',e=>{if(q.matches&&e.target.closest('.fd summary'))e.preventDefault()})}
+/* hover photo, only for a mouse */
+if(matchMedia('(hover:hover)').matches)$$('.ww-2nd').forEach(i=>i.closest('a').addEventListener('pointerenter',()=>{if(!i.dataset.s)return;if(i.dataset.ss)i.srcset=i.dataset.ss;i.src=i.dataset.s;delete i.dataset.s},{once:true}));
+/* email sign-up */
+{const f=$('#enl');if(f)f.onsubmit=async e=>{e.preventDefault();const b=$('button',f);busy(b,1);try{const j=await post('ww_news',{email:f.email.value.trim(),site:f.site.value});toast(j.ok?'Thank you. You are on the list':'Please check the email address');if(j.ok)f.reset()}catch{toast('That did not work. Please try again.')}busy(b,0)}}
+/* workshop films */
+$$('[data-film]').forEach(d=>{const v=$('video',d),b=$('button',d);let stop=calm,seen=false;const face=()=>{b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(stop?'M8 5l11 7-11 7z':'M9 6v12M15 6v12')+'"/></svg>';b.setAttribute('aria-label',stop?'Play':'Pause')},go=()=>{!stop&&seen?v.play().catch(()=>{}):v.pause()};face();b.onclick=()=>{stop=!stop;face();go()};new IntersectionObserver(l=>{seen=l[0].isIntersecting;go()},{threshold:.25}).observe(d)});
+{const st=$('#story');if(st){const C=[['Tied','Small parts of the plain yarn are bound tight with cord.'],['Dyed','The yarn goes into the dye. Under the cord, it stays light.'],['Woven','On the loom, the light parts line up into the pattern.'],['Yours','This is the real cloth. Nothing on it is printed.']],m=$$('#pause>video,#pause>img',st),sg=$$('.seg i',st),pb=$('#pause');let si=0,on=false,play=false,left=0,last=0;
+const icon=()=>{pb.classList.toggle('playing',play);$('span',pb).innerHTML='<svg viewBox="0 0 24 24"><path d="'+(play?'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z':'M8 5l11 7-11 7z')+'"/></svg>';pb.setAttribute('aria-label',play?'Pause':'Play')},run=()=>{m.forEach((v,i)=>{if(v.pause&&(i!==si||!on||!play))v.pause()});const v=m[si];if(on&&play&&v.play)v.play().catch(()=>{})},
+to=i=>{si=(i+4)%4;left=0;m.forEach((v,k)=>v.classList.toggle('show',k===si));const v=m[si];if(v.play&&v.readyState)v.currentTime=0;$('.cap h3',st).textContent=C[si][0]+'.';$('.cap p',st).textContent=C[si][1];sg.forEach((s,k)=>s.style.setProperty('--p',k<si?1:0));run()},
+tick=t=>{if(!on)return;const v=m[si],dt=Math.min(100,t-last);last=t;if(play){let p;if(v.play){p=v.duration?v.currentTime/(v.duration+.6):0;if(v.ended){left+=dt;p=(v.duration+left/1000)/(v.duration+.6)}}else{left+=dt;p=left/4000}sg[si].style.setProperty('--p',Math.min(1,p));if(p>=1){if(si===3){play=false;icon()}to(si+1)}}requestAnimationFrame(tick)};
+new IntersectionObserver(e=>{const w=on;on=e[e.length-1].isIntersecting;if(on)m[0].preload='auto';run();if(on&&!w){last=performance.now();requestAnimationFrame(tick)}},{threshold:.35}).observe(st);pb.onclick=()=>{play=!play;icon();run()};icon();to(0)}}
+const nav=$('.nav'),pj=$('#ww-p');
+nav.classList.add('on');if(!pj)return;
+const P=JSON.parse(pj.textContent);let cur=null;
+/* photos */
+const gal=$('#gal'),dots=$$('#dots button'),at=()=>Math.round(gal.scrollLeft/gal.clientWidth);
+gal.addEventListener('scroll',()=>{const n=at();dots.forEach((d,i)=>{d.classList.toggle('on',i===n);d.setAttribute('aria-current',i===n)})},{passive:true});
+dots.forEach((d,i)=>d.onclick=()=>gal.scrollTo({left:i*gal.clientWidth,behavior:calm?'auto':'smooth'}));
+{const z=$('#zoom'),sl=$('#sl'),th=$('#th'),go=(i,b)=>sl.scrollTo({left:i*sl.clientWidth,behavior:b});
+ $$('button',gal).forEach((b,i)=>b.onclick=()=>{if(!sl.childElementCount){$$('button',gal).forEach((q,k)=>{const d=document.createElement('div'),m=new Image;m.src=q.dataset.full;m.alt='';m.loading='lazy';d.append(m);sl.append(d);const t=document.createElement('button'),s=new Image;t.setAttribute('aria-label','Photo '+(k+1));s.src=$('img',q).currentSrc||$('img',q).src;s.alt='';t.append(s);t.onclick=()=>go(k,'smooth');th.append(t);
+   m.onclick=e=>{const r=d.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(d.classList.toggle('z'))d.scrollTo((d.scrollWidth-d.clientWidth)*x,(d.scrollHeight-d.clientHeight)*y)}})}
+   open(z);requestAnimationFrame(()=>go(i,'instant'))});
+ z.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();go(Math.round(sl.scrollLeft/sl.clientWidth)+d,'smooth')}})}
+/* sizes */
+const szs=$$('.sz button[data-v]'),fit=$('#fit');
+const pick=b=>{const v=P.sizes.find(x=>x.id==b.dataset.v);if(!v.in){fit.textContent=`Size ${v.s} is sold out.`;return}cur=v;szs.forEach(x=>x.setAttribute('aria-pressed',x===b));
+  fit.textContent=v.q!==null&&v.q>0&&v.q<=2?`Only ${v.q} left in ${v.s}`:'';$('#pr').textContent=rs(v.p);const o=v.m>v.p;$('#mw0').hidden=$('#pc').hidden=!o;if(o){$('#mrp').textContent=rs(v.m);$('#pc').textContent=Math.round(100-v.p/v.m*100)+'% off'}$('#dfee').textContent=v.p>=999?'Free':'₹50'};
+szs.forEach(b=>b.onclick=()=>pick(b));
+$$('.cl button').forEach(b=>b.onclick=()=>{P.colour=b.dataset.c;$$('.cl button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#cnm').textContent=b.textContent;cur=null;fit.textContent='';let g='';szs.forEach(x=>{const v=P.sizes.find(y=>y.id==x.dataset.v);x.hidden=v.c!==P.colour;x.setAttribute('aria-pressed',false);if(!x.hidden)g=v.img||g});const i=$('#gal img');if(g){i.removeAttribute('srcset');i.src=g;i.parentElement.dataset.full=g;gal.scrollTo({left:0})}});
+const need=()=>{if(!P.sizes.length)return P.id;if(cur)return cur.id;fit.textContent='Please choose a size.';const s=$('#szp');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake');s.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});return 0};
+const run=async(b,ids,go)=>{if(ids.includes(0))return;b.setAttribute('aria-busy','true');try{let j;for(const i of ids)j=await add(i);done(j);if(go)location.href=WW.checkout;else bagGo()}catch{toast('Could not add it. It may have just sold out.')}b.removeAttribute('aria-busy')};
+$$('[data-add]').forEach(b=>b.onclick=()=>run(b,[need()]));$$('[data-buy]').forEach(b=>b.onclick=()=>run(b,[need()],true));
+{let w=0;const B=$('#both');$$('.ws button').forEach(b=>b.onclick=()=>{w=+b.dataset.w;$$('.ws button').forEach(x=>x.setAttribute('aria-pressed',x===b))});if(B)B.onclick=()=>{if(!w){toast('Choose a waist size first');return}run(B,[need(),w])}}
+/* floating buttons once the page buttons have gone past */
+{const bi=$('#bi'),p=$('.bar.pb');if(p)new IntersectionObserver(l=>p.classList.toggle('up',!l[0].isIntersecting&&l[0].boundingClientRect.top<0)).observe(bi)}
+/* delivery dates, Sundays skipped */
+const day=dayf,eta=$('#eta'),gen=()=>eta.innerHTML=`Metro cities: ${day(4)} to ${day(7)}<br>Other cities: ${day(6)} to ${day(10)}`,zone=v=>/^(110|400|700|600|560|500)/.test(v)?[4,7]:/^(19|79|737|744)/.test(v)?[8,12]:[6,10];gen();
+$('#pf').onsubmit=e=>{e.preventDefault();const v=$('#pin').value.trim();if(/^[1-8]\d{5}$/.test(v)){const z=zone(v);eta.textContent=`Estimated ${day(z[0])} to ${day(z[1])}`;$('#bad').textContent=''}else{gen();$('#bad').textContent='Please enter a 6-digit PIN code.'}};
+$('#pin').oninput=e=>e.target.value=e.target.value.replace(/\D/g,'').slice(0,6);
+})();

@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.3.8' );
+define( 'WW_VER', '0.3.9' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -18,13 +18,15 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 	return;
 }
 
+/** The store strips "?ver=" from file addresses and browsers keep files for 30 days. So the version is part of the path. */
+function ww_asset( $f ) { $v = '/assets/v' . WW_VER . "/$f"; return WW_URI . ( is_file( WW_DIR . $v ) ? $v : "/assets/$f" ); }
 add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style( 'ww-fonts', 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Instrument+Serif:ital@1&family=Outfit:wght@300..600&display=swap', array(), null );
-	wp_enqueue_style( 'ww', WW_URI . '/assets/ww.css', array(), filemtime( WW_DIR . '/assets/ww.css' ) );
-	wp_enqueue_script( 'ww', WW_URI . '/assets/ww.js', array( 'jquery' ), filemtime( WW_DIR . '/assets/ww.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
+	wp_enqueue_style( 'ww', ww_asset( 'ww.css' ), array(), filemtime( WW_DIR . '/assets/ww.css' ) );
+	wp_enqueue_script( 'ww', ww_asset( 'ww.js' ), array( 'jquery' ), filemtime( WW_DIR . '/assets/ww.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
 	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'shop' => home_url( '/men/' ), 'checkout' => wc_get_checkout_url() ) );
 	wp_enqueue_script( 'wc-cart-fragments' );
-	if ( is_front_page() ) wp_enqueue_script( 'ww-bar', WW_URI . '/assets/bar.js', array(), filemtime( WW_DIR . '/assets/bar.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
+	if ( is_front_page() ) wp_enqueue_script( 'ww-bar', ww_asset( 'bar.js' ), array(), filemtime( WW_DIR . '/assets/bar.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
 	foreach ( array( 'wc-blocks-style', 'selectWoo', 'select2' ) as $h ) wp_dequeue_style( $h );
 }, 20 );
 add_filter( 'woocommerce_enqueue_styles', '__return_empty_array' );
