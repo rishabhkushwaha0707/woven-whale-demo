@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.3.5' );
+define( 'WW_VER', '0.3.6' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -195,3 +195,11 @@ add_action( 'template_redirect', function () {
 	foreach ( headers_list() as $h ) if ( 0 === stripos( $h, 'cache-control:' ) ) return;
 	header( 'Cache-Control: no-cache, must-revalidate, max-age=0' );
 }, 99 );
+
+/** SMS Alert puts its own flag and code box over our mobile field at checkout. Its login and order messages are not affected. To use its checkout OTP one day, remove this. */
+function ww_no_sa() {
+	if ( ! is_checkout() ) return;
+	foreach ( array( 'sainlinescript-handle-footer', 'sa-handle-footer', 'wccheckout_default', 'wccheckout_utils', 'sa_pv_intl-phones-lib' ) as $h ) { wp_dequeue_script( $h ); wp_deregister_script( $h ); }
+	wp_dequeue_style( 'wpv_telinputcss_style' );
+}
+foreach ( array( 'wp_enqueue_scripts' => 9999, 'wp_footer' => 19, 'wp_print_footer_scripts' => 1 ) as $ww_h => $ww_p ) add_action( $ww_h, 'ww_no_sa', $ww_p );
