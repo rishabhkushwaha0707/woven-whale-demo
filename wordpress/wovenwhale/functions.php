@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.3.9' );
+define( 'WW_VER', '0.4.0' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -124,14 +124,10 @@ function ww_prices( WC_Product $p ) {
 	return array( (float) $now, (float) $mrp, $mrp > $now ? (int) round( 100 - $now / $mrp * 100 ) : 0 );
 }
 
-/** Product cards for the two rails. */
+/** Product cards for the rails: the same card as the shop page, with Add. */
 function ww_rail( $ids ) {
-	foreach ( $ids as $id ) {
-		$p = wc_get_product( $id );
-		if ( ! $p || ! $p->is_visible() || ( (float) $p->get_price() <= 0 && ! ww_sizes( $p ) ) ) continue;
-		list( $n, $m, $o ) = ww_prices( $p );
-		printf( '<a href="%s">%s<b>%s</b><span class="pr"><strong>%s</strong>%s</span><span class="sb">%s</span></a>', esc_url( $p->get_permalink() ), $p->get_image( 'woocommerce_thumbnail', array( 'loading' => 'lazy', 'alt' => '', 'sizes' => '(min-width:768px) 260px, 46vw' ) ), esc_html( $p->get_name() ), esc_html( ww_rs( $n ) ), $o ? ' <s>' . esc_html( ww_rs( $m ) ) . '</s> <em>' . (int) $o . '% off</em>' : '', ww_can( $p ) ? 'Select size' : 'Sold out' );
-	}
+	$x = array_column( ww_index(), null, 'id' );
+	foreach ( $ids as $id ) if ( isset( $x[ $id ] ) ) echo ww_lcard( $x[ $id ] ); // phpcs:ignore
 }
 
 require WW_DIR . '/inc/bag.php';

@@ -1,0 +1,9 @@
+<?php
+/** Pay for an order that is not paid yet. @version 8.2.0 */
+defined( 'ABSPATH' ) || exit;
+/* The order total already has the online discount, so it can only be paid online. */
+foreach ( $order->get_fees() as $f ) if ( (float) $f->get_total() < 0 ) unset( $available_gateways['cod'] ); ?>
+<div id="pay" class="pg"><div><header class="pgh"><a class="ic" href="<?php echo ww_url( 'men' ); ?>" aria-label="Back to the shop"><?php echo ww_icon( 'M15 5l-7 7 7 7' ); ?></a><h1 id="pay-t">Finish your payment</h1><span class="lock"><?php echo ww_icon( 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3' ); ?><span>Secure</span></span></header>
+<form id="order_review" method="post"><div class="kg0 one"><?php wc_print_notices(); ww_order_lines( $order ); do_action( 'woocommerce_pay_order_before_payment' ); ?>
+<section class="tl" id="payment"><div class="kh"><h3>How would you like to pay?</h3></div><?php if ( ! empty( $available_gateways ) ) : ?><ul id="km" class="wc_payment_methods payment_methods methods"><?php $i = 0; foreach ( $available_gateways as $g ) printf( '<li><label for="payment_method_%1$s"><input id="payment_method_%1$s" type="radio" name="payment_method" value="%1$s"%2$s><span><b>%3$s</b></span></label></li>', esc_attr( $g->id ), $i++ ? '' : ' checked', esc_html( ww_pay_name( $g->id, $g->get_title() ) ) ); ?></ul><?php else : ?><p class="soft">No payment method is available right now. Please message us on WhatsApp.</p><?php endif; ?></section>
+<input type="hidden" name="woocommerce_pay" value="1"><?php do_action( 'woocommerce_pay_order_before_submit' ); ?><button type="submit" class="go" id="place_order">Pay <?php echo ww_rs( $order->get_total() ); ?></button><?php do_action( 'woocommerce_pay_order_after_submit' ); wp_nonce_field( 'woocommerce-pay', 'woocommerce-pay-nonce' ); ?></div></form></div></div>

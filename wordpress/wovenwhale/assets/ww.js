@@ -18,7 +18,7 @@ const add=async(id,q=1)=>{const j=await post('add_to_cart',{product_id:id,quanti
 const done=j=>{for(const k in j.fragments||{})if(/^#count$/.test(k))$$(k).forEach(e=>e.outerHTML=j.fragments[k]);if(window.jQuery)jQuery(document.body).trigger('added_to_cart',[j.fragments,j.cart_hash])};
 const busy=(b,v)=>v?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy');
 /* ---------- bag ---------- */
-const B=$('#bag'),paint=j=>{$('#bagin').outerHTML=j.html;cnt(j.count)};
+const B=$('#bag'),offs=j=>{if(j.offers&&$('#ofl'))$('#ofl').outerHTML=j.offers},paint=j=>{$('#bagin').outerHTML=j.html;cnt(j.count);offs(j)};
 const bag=async(op,key='',val='')=>{B.setAttribute('aria-busy','true');try{const j=await post('ww_bag',{op,key,val});paint(j);if(j.msg)toast(j.msg);return j}catch{toast('That did not work. Please try again.')}finally{B.removeAttribute('aria-busy')}};
 const cartPg=!!$('[data-openbag]');if(cartPg)$('#info').replaceChildren(Object.assign(document.createElement('h1'),{className:'vh',textContent:'Your bag'}),B);
 const bagGo=()=>{if(cartPg){if(!B.open)B.show();scrollTo(0,0)}else open(B);return bag('get')};
@@ -26,7 +26,9 @@ B.addEventListener('change',e=>{const t=e.target;if(t.dataset.bq)bag('qty',t.dat
 B.addEventListener('click',async e=>{const T=s=>e.target.closest(s);let b;if(b=T('[data-rm]'))bag('rm',b.dataset.rm);else if(b=T('[data-mv]')){if(!wish.includes(+b.dataset.id))heart(+b.dataset.id);bag('rm',b.dataset.mv)}else if(b=T('[data-pm]'))bag('pay','',b.dataset.pm);else if(b=T('[data-cr]'))bag('nocoupon','',b.dataset.cr);
   else if(b=T('#ua')){busy(b,1);try{done(await add($('#uw').value));toast('Added to your bag')}catch{toast('Could not add it.')}bag('get')}});
 const coupon=async c=>{$('#oe').textContent='';const co=document.body.classList.contains('ww-co');const j=co?await post('ww_bag',{op:'coupon',val:c}):await bag('coupon','',c);if(!j)return;if(j.ok){$('#off').close();if(co){toast(j.msg);jQuery(document.body).trigger('update_checkout')}else if(!B.open)toast(c.toUpperCase()+' applied to your bag')}else $('#oe').textContent=j.msg};
-addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ca]');if(b)coupon(b.dataset.ca)});
+addEventListener('click',async e=>{const T=s=>e.target.closest&&e.target.closest(s);let b;if(b=T('[data-ca]'))coupon(b.dataset.ca);else if(b=T('#off [data-cr]')){offs(await post('ww_bag',{op:'nocoupon',val:b.dataset.cr}));$('#off').close();if(document.body.classList.contains('ww-co'))jQuery(document.body).trigger('update_checkout');else if(B.open)bag('get')}});
+/* offers: show what fits this bag, each time the panel opens */
+new MutationObserver(()=>{if($('#off').open){$('#oe').textContent='';post('ww_bag',{op:'get'}).then(offs,()=>{})}}).observe($('#off'),{attributes:true,attributeFilter:['open']});
 $('#ocf').onsubmit=e=>{e.preventDefault();const v=$('#ocode').value.trim();if(v)coupon(v)};
 B.addEventListener('close',()=>{if(cartPg)location.href=WW.shop});
 /* ---------- wishlist ---------- */
@@ -52,7 +54,7 @@ addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-h
    const k=(x,w)=>{const a=document.createElement('button');a.type='button';a.className='lk otps';a.textContent=w;a.onclick=()=>{mail=!mail;draw()};x.append(a)};if(!i){k(o,'Use email and password');k(E[i],'Use mobile OTP')}});draw()};
  $$('[data-at]',A).forEach(b=>b.onclick=()=>{tab=+b.dataset.at;if(tab)mail=false;draw()});otp();document.addEventListener('DOMContentLoaded',otp);addEventListener('load',()=>setTimeout(()=>{otp();draw()},50))}}
 $$('[data-sure]').forEach(a=>a.addEventListener('click',e=>{if(a.dataset.ok)return;e.preventDefault();a.dataset.ok=1;a.textContent='Tap again to cancel the order';toast(a.dataset.sure)}));
-{const n=$('.nav'),f=()=>n.classList.toggle('sc',scrollY>40);addEventListener('scroll',f,{passive:true});f()}
+{const n=$('.nav'),S=document.body.classList.contains('shop');let y0=scrollY,acc=0;const f=()=>{const y=Math.max(0,scrollY);n.classList.toggle('sc',y>40);if(S){const d=y-y0;acc=Math.sign(d)===Math.sign(acc)?acc+d:d;if(y<120)n.classList.remove('away');else if(acc>24&&!n.classList.contains('mo'))n.classList.add('away');else if(acc<-24)n.classList.remove('away')}y0=y};addEventListener('scroll',f,{passive:true});if(S)n.addEventListener('focusin',()=>n.classList.remove('away'));f()}
 /* ---------- shop ---------- */
 {const S=$('#shop');if(S){const L=$$('#lg .lc'),st={cat:S.dataset.cat,sort:S.dataset.sort,size:new Set,col:new Set,pr:new Set,stock:new Set,n:24};L.forEach((c,i)=>{c._i=i;c._z=JSON.parse(c.dataset.z||'[]').filter(z=>z[2]).map(z=>z[1])});
  const u=new URLSearchParams(location.search);(u.get('colour')||'').split(',').filter(Boolean).forEach(x=>st.col.add(x));

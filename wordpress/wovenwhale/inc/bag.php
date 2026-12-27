@@ -81,7 +81,7 @@ function ww_bag() {
 	$back = '<button type="button" class="ic" data-x aria-label="Back">' . ww_icon( 'M15 5l-7 7 7 7' ) . '</button>';
 	ob_start(); ?>
 <div id="bagin"><header class="pgh"><?php echo $back; ?><h2 id="bag-t">Bag</h2><?php if ( ! $c->is_empty() ) : ?><p class="steps2"><span class="on">Bag</span><i></i><span>Address and payment</span></p><?php endif; ?><button type="button" class="ic hh" data-open="wish" aria-label="Wishlist"><?php echo ww_icon( WW_HEART ); ?></button></header>
-<?php if ( $c->is_empty() ) : ?><div class="pgg"><div class="pgm"><div id="empty" class="tl hole"><svg class="whale" viewBox="0 0 1000 1142" aria-hidden="true"><use href="#whale"></use></svg><p>Your bag is empty.</p><a class="both" href="<?php echo ww_url( 'men' ); ?>">See all products</a></div></div></div></div><?php return ob_get_clean(); endif;
+<?php if ( $c->is_empty() ) : ?><div class="pgg"><div class="pgm"><div id="empty"><svg class="whale" viewBox="0 0 1000 1142" aria-hidden="true"><use href="#whale"></use></svg><h3>Your bag is empty</h3><p>Pick a cloth you like to start.</p><nav class="emc" aria-label="Shop by cloth"><?php foreach ( array( 'ikat', 'jamdani', 'zari', 'linen' ) as $q ) { $i = null; foreach ( $x as $y ) if ( $y['c'] === $q && $y['in'] ) { $i = $y; break; } if ( $i ) printf( '<a href="%s">%s<b>%s</b></a>', ww_url( array( 'ikat' => 'ikat-shirts', 'jamdani' => 'jamdani-shirts', 'zari' => 'zari-shirts-kurtas', 'linen' => 'men/linen-shirts-for-men' )[ $q ] ), wp_get_attachment_image( $i['i'], 'woocommerce_thumbnail', false, array( 'alt' => '' ) ), esc_html( ucfirst( $q ) ) ); } ?></nav><a class="go" href="<?php echo ww_url( 'men' ); ?>">See all products</a><button type="button" class="lk" data-open="wish">Open your wishlist</button></div></div></div></div><?php return ob_get_clean(); endif;
 	$s = ww_sums(); $sv = ww_saved( $s ); $m = ww_method(); $g = ww_gateways(); $on = array_key_first( array_filter( $g, fn( $k ) => 'cod' !== $k, ARRAY_FILTER_USE_KEY ) );
 	$svb = $sv ? '<p class="sv">' . ww_icon( 'M20 12l-8 8-8-8V4h8z M8 8h.01' ) . '<span>You’re saving <strong>' . ww_rs( $sv ) . '</strong> on this order</span></p>' : ''; ?>
 <div class="pgg"><div class="pgm"><?php echo $svb; ?><ul id="lines"><?php foreach ( $c->get_cart() as $key => $it ) :
@@ -99,19 +99,30 @@ function ww_bag() {
 <div class="pgf"><p><strong><?php echo ww_rs( $s['tot'] ); ?></strong><span id="sav"><?php echo (int) $s['n'] . ( 1 === $s['n'] ? ' item' : ' items' ); ?></span></p><a class="go" href="<?php echo esc_url( wc_get_checkout_url() ); ?>">Continue</a></div></div></div></div>
 	<?php return ob_get_clean();
 }
+/** One coupon as a ticket: ready, applied, or how much more is needed. */
+function ww_ticket( $k, $c, $s, $best = false ) {
+	$on = in_array( $k, WC()->cart->get_applied_coupons(), true ); $ok = $s['now'] >= $c[1];
+	$t = $on ? 'You save ' . ww_rs( $s['cp'] ) : ( $ok ? 'Save ' . ww_rs( round( $s['now'] * $c[0] / 100 ) ) . ' on this bag' : ( $s['now'] > 0 ? 'Add ' . ww_rs( $c[1] - $s['now'] ) . ' more to use it' : 'On bags above ' . ww_rs( $c[1] ) ) );
+	return '<div class="cpt' . ( $on ? ' cpt-in' : ( $ok ? ' cpt-ok' : ' cpt-no' ) ) . '"><div class="cptl"><b>' . (int) $c[0] . '%</b><span>off</span></div><div class="cptr"><div><b>' . strtoupper( $k ) . ( $best && ! $on ? '<i>Best for you</i>' : '' ) . '</b><small>' . $t . '</small>' . ( ! $on && ! $ok && $s['now'] > 0 ? '<u><s style="width:' . min( 100, (int) round( $s['now'] / $c[1] * 100 ) ) . '%"></s></u>' : '' ) . '</div>'
+		. ( $on ? '<button type="button" data-cr="' . esc_attr( $k ) . '">Remove</button>' : ( $ok ? '<button type="button" class="f" data-ca="' . esc_attr( $k ) . '">Apply</button>' : '' ) ) . '</div></div>';
+}
+function ww_ticket_pick( $s ) { $b = $n = null; foreach ( ww_coupons() as $k => $c ) if ( $s['now'] >= $c[1] ) $b = $k; elseif ( ! $n ) $n = $k; return array( $b, $n ); }
 function ww_coupon_box( $s ) {
-	$ap = WC()->cart->get_applied_coupons(); $best = $next = null;
-	foreach ( ww_coupons() as $k => $c ) { if ( $s['now'] >= $c[1] ) $best = array( $k, $c ); elseif ( ! $next ) $next = array( $k, $c ); }
-	if ( $ap ) { $k = $ap[0]; $h = '<b class="gd">' . esc_html( strtoupper( $k ) ) . ' applied</b><small>You save ' . ww_rs( $s['cp'] ) . '</small>'; $btn = '<button type="button" class="lk" data-cr="' . esc_attr( $k ) . '">Remove</button>'; }
-	elseif ( $best ) { $h = '<b>' . $best[1][0] . '% off with ' . strtoupper( $best[0] ) . '</b><small>Save ' . ww_rs( round( $s['now'] * $best[1][0] / 100 ) ) . ' on this bag</small>'; $btn = '<button type="button" class="lk" data-ca="' . $best[0] . '">Apply</button>'; }
-	else { $h = '<b>No coupon unlocked yet</b><small>Add ' . ww_rs( $next[1][1] - $s['now'] ) . ' more for ' . $next[1][0] . '% off with ' . strtoupper( $next[0] ) . '</small>'; $btn = ''; }
-	$bar = $next ? '<div class="pgb"><i style="width:' . min( 100, round( $s['now'] / $next[1][1] * 100 ) ) . '%"></i></div>' . ( $best || $ap ? '<p class="nxt">Add ' . ww_rs( $next[1][1] - $s['now'] ) . ' more for ' . $next[1][0] . '% off with ' . strtoupper( $next[0] ) . '</p>' : '' ) : '';
-	return '<section id="cpb" aria-live="polite"><div class="sh"><h3>Coupons and offers</h3><button type="button" data-open="off">View all</button></div><div class="tl cpx"><p>' . ww_icon( 'M4 8a2 2 0 0 0 2-2h12a2 2 0 0 0 2 2v2.5a1.5 1.5 0 0 0 0 3V16a2 2 0 0 0-2 2H6a2 2 0 0 0-2-2v-2.500a1.500 1.500 0 0 0 0-3zM10 14l4-4' ) . '<span>' . $h . '</span>' . $btn . '</p>' . $bar . '</div></section>';
+	$all = ww_coupons(); list( $b, $n ) = ww_ticket_pick( $s ); $ap = array_values( array_intersect( WC()->cart->get_applied_coupons(), array_keys( $all ) ) ); $k = $ap[0] ?? ( $b ?: $n );
+	$other = array_diff( WC()->cart->get_applied_coupons(), array_keys( $all ) ); $h = '';
+	if ( $other ) { $o = reset( $other ); $h = '<div class="cpt cpt-in"><div class="cptl"><b>' . ww_icon( 'M5 12.5l4.5 4.5L19 7.5' ) . '</b></div><div class="cptr"><div><b>' . esc_html( strtoupper( $o ) ) . '</b><small>You save ' . ww_rs( $s['cp'] ) . '</small></div><button type="button" data-cr="' . esc_attr( $o ) . '">Remove</button></div></div>'; } elseif ( $k ) $h = ww_ticket( $k, $all[ $k ], $s, $k === $b );
+	if ( $n && $n !== $k ) $h .= '<p class="cptn">Add ' . ww_rs( $all[ $n ][1] - $s['now'] ) . ' more for ' . (int) $all[ $n ][0] . '% off with ' . strtoupper( $n ) . '</p>';
+	return '<section id="cpb" aria-live="polite"><div class="sh"><h3>Coupons and offers</h3><button type="button" data-open="off">View all</button></div>' . $h . '</section>';
+}
+/** The list inside the offers panel. It is redrawn for the bag each time the panel opens. */
+function ww_offer_list() {
+	$s = WC()->cart ? ww_sums() : array( 'now' => 0, 'cp' => 0 ); list( $b ) = ww_ticket_pick( $s ); $h = '';
+	foreach ( array_reverse( ww_coupons(), true ) as $k => $c ) $h .= ww_ticket( $k, $c, $s, $k === $b );
+	return '<div id="ofl">' . $h . '</div>';
 }
 function ww_offers() { ?>
 <dialog id="off" aria-labelledby="off-t"><div><div class="grab"></div><div class="dh"><h2 id="off-t"><span class="fw">Offers</span> and coupons</h2><button type="button" class="ic" data-x aria-label="Close"><?php echo ww_icon( 'M6 6l12 12M18 6L6 18' ); ?></button></div>
-<ul class="ofl"><li><b><?php echo WW_ONLINE_OFF; ?>% off when you pay online</b><span>Taken off by itself, with or without a coupon.</span></li><?php foreach ( ww_coupons() as $k => $c ) printf( '<li><b>%d%% off above %s</b><span>One coupon per order.</span><button type="button" data-ca="%s">%s</button></li>', $c[0], ww_rs( $c[1] ), $k, strtoupper( $k ) ); ?></ul>
-<form class="pin" id="ocf"><input id="ocode" placeholder="Have another code?" aria-label="Coupon code" autocapitalize="characters" autocomplete="off"><button>Apply</button></form><p id="oe" role="alert"></p></div></dialog>
+<form class="pin" id="ocf"><input id="ocode" placeholder="Type a coupon code" aria-label="Coupon code" autocapitalize="characters" autocomplete="off"><button>Apply</button></form><p id="oe" role="alert"></p><?php echo ww_offer_list(); // phpcs:ignore ?><div class="cpto"><?php echo ww_icon( 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l2.8 2.8L16 9.6' ); ?><p><b><?php echo WW_ONLINE_OFF; ?>% off when you pay online</b><small>Taken off by itself, on top of your coupon.</small></p></div><p class="soft cptf">One coupon per order.</p></div></dialog>
 <?php }
 
 /* One request for every bag action. Adding is WooCommerce's own request. */
@@ -131,7 +142,7 @@ add_action( 'wc_ajax_ww_bag', function () {
 		$ok = $c->apply_coupon( wc_format_coupon_code( $v ) ); $n = wc_get_notices( $ok ? 'success' : 'error' ); $msg = $ok ? strtoupper( $v ) . ' applied' : wp_strip_all_tags( html_entity_decode( $n[0]['notice'] ?? 'This code did not work.' ) );
 	} elseif ( 'nocoupon' === $op ) $c->remove_coupon( $v );
 	wc_clear_notices(); $h = ww_bag();
-	wp_send_json( array( 'html' => $h, 'count' => $c->get_cart_contents_count(), 'ok' => $ok, 'msg' => $msg ) );
+	wp_send_json( array( 'html' => $h, 'offers' => ww_offer_list(), 'count' => $c->get_cart_contents_count(), 'ok' => $ok, 'msg' => $msg ) );
 } );
 /* A second coupon replaces the first instead of failing. */
 add_action( 'woocommerce_applied_coupon', function ( $code ) { foreach ( WC()->cart->get_applied_coupons() as $c ) if ( $c !== $code && isset( ww_coupons()[ $c ] ) ) WC()->cart->remove_coupon( $c ); }, 1 );
