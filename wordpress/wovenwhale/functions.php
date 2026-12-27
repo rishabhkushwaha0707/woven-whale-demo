@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.6.2' );
+define( 'WW_VER', '0.6.3' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -23,7 +23,7 @@ function ww_asset( $f ) { $v = '/assets/v' . WW_VER . "/$f"; return WW_URI . ( i
 add_action( 'wp_enqueue_scripts', function () {
 	wp_enqueue_style( 'ww-fonts', ww_fonts_url(), array(), null );
 	wp_enqueue_style( 'ww', ww_asset( 'ww.css' ), array(), filemtime( WW_DIR . '/assets/ww.css' ) );
-	wp_enqueue_script( 'ww', ww_asset( 'ww.js' ), array( 'jquery' ), filemtime( WW_DIR . '/assets/ww.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
+	wp_enqueue_script( 'ww', ww_js_url(), array( 'jquery' ), filemtime( WW_DIR . '/assets/ww.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
 	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'shop' => home_url( '/men/' ), 'checkout' => wc_get_checkout_url(), 'exch' => ww_tok( ww_v( 'rules', 'bag', 'line' ) ) ) );
 	wp_enqueue_script( 'wc-cart-fragments' );
 	if ( is_front_page() && ww_v( 'bar', 'bar', 'on' ) ) { wp_enqueue_script( 'ww-bar', ww_asset( 'bar.js' ), array(), filemtime( WW_DIR . '/assets/bar.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) ); wp_localize_script( 'ww-bar', 'WWB', ww_bar_data() ); }
@@ -133,6 +133,7 @@ function ww_rail( $ids ) {
 	foreach ( $ids as $id ) if ( isset( $x[ $id ] ) ) echo ww_lcard( $x[ $id ] ); // phpcs:ignore
 }
 
+require WW_DIR . '/inc/words.php';
 require WW_DIR . '/inc/settings.php';
 require WW_DIR . '/inc/bag.php';
 require WW_DIR . '/inc/shop.php';
