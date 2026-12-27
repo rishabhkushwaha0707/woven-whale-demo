@@ -1,0 +1,127 @@
+<?php
+/** Woven Whale theme. */
+defined( 'ABSPATH' ) || exit;
+define( 'WW_VER', '0.1.0' );
+define( 'WW_DIR', get_template_directory() );
+define( 'WW_URI', esc_url( get_template_directory_uri() ) );
+
+add_action( 'after_setup_theme', function () {
+	add_theme_support( 'title-tag' );
+	add_theme_support( 'post-thumbnails' );
+	add_theme_support( 'html5', array( 'search-form', 'comment-form', 'comment-list', 'gallery', 'caption', 'style', 'script' ) );
+	add_theme_support( 'woocommerce', array( 'single_image_width' => 1200, 'thumbnail_image_width' => 640 ) );
+} );
+
+/* Without WooCommerce the templates cannot run, so say so instead of crashing. */
+if ( ! class_exists( 'WooCommerce' ) ) {
+	add_action( 'template_redirect', function () { wp_die( 'The Woven Whale theme needs the WooCommerce plugin.' ); } );
+	return;
+}
+
+add_action( 'wp_enqueue_scripts', function () {
+	wp_enqueue_style( 'ww-fonts', 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Instrument+Serif:ital@1&family=Outfit:wght@300..600&display=swap', array(), null );
+	wp_enqueue_style( 'ww', WW_URI . '/assets/ww.css', array(), filemtime( WW_DIR . '/assets/ww.css' ) );
+	wp_enqueue_script( 'ww', WW_URI . '/assets/ww.js', array( 'jquery' ), filemtime( WW_DIR . '/assets/ww.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
+	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'checkout' => wc_get_checkout_url() ) );
+	wp_enqueue_script( 'wc-cart-fragments' );
+}, 20 );
+add_filter( 'woocommerce_enqueue_styles', function ( $s ) { return is_product() ? array() : $s; } );
+
+/* The design uses body.home / .shop / .page to pick a layout. Match it to WordPress. */
+add_filter( 'body_class', function ( $c ) {
+	$c = array_diff( $c, array( 'home', 'page', 'shop' ) );
+	if ( ! is_product() ) $c[] = 'page';
+	return $c;
+}, 99 );
+
+function ww_url( $path ) { return esc_url( home_url( '/' . trim( $path, '/' ) . '/' ) ); }
+function ww_count() {
+	$n = WC()->cart ? WC()->cart->get_cart_contents_count() : 0;
+	return '<span id="count">' . ( $n ? (int) $n : '' ) . '</span>';
+}
+add_filter( 'woocommerce_add_to_cart_fragments', function ( $f ) { $f['#count'] = ww_count(); return $f; } );
+
+function ww_rs( $n ) { return '₹' . number_format_i18n( (float) $n, fmod( (float) $n, 1 ) ? 2 : 0 ); }
+function ww_icon( $d ) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . esc_attr( $d ) . '"/></svg>'; }
+
+/** Fabric, care and craft words for a product, from inc/products.json. New products get none and fall back to their own WooCommerce text. */
+function ww_info( $slug ) {
+	static $all = null;
+	if ( null === $all ) $all = json_decode( file_get_contents( WW_DIR . '/inc/products.json' ), true );
+	return $all[ $slug ] ?? array();
+}
+
+/** One label for "large", "L" and "l". */
+function ww_size( $v ) {
+	$m = array( 'small' => 'S', 'medium' => 'M', 'large' => 'L', 'x-large' => 'XL', 'extra-large' => 'XL', 'xx-large' => 'XXL', '2xl' => 'XXL' );
+	$k = strtolower( trim( $v ) );
+	return $m[ $k ] ?? ( strlen( $k ) <= 4 ? strtoupper( $k ) : $v );
+}
+
+/** Pages for one colour (Black Linen Trousers) sell the matching colour of the main product (Linen Trousers). */
+function ww_colour_parent( WC_Product $p ) {
+	foreach ( array( '-linen-trousers' => 'natural-ivory-linen-trousers', '-linen-shirt' => 'sky-blue-linen-shirt' ) as $end => $main ) {
+		$slug = $p->get_slug();
+		if ( ! str_ends_with( $slug, $end ) || $slug === $main ) continue;
+		$post = get_page_by_path( $main, OBJECT, 'product' );
+		if ( $post ) return array( wc_get_product( $post ), substr( $slug, 0, -strlen( $end ) ) );
+	}
+	return null;
+}
+
+function ww_sizes( WC_Product $p ) {
+	static $memo = array();
+	$id = $p->get_id();
+	if ( isset( $memo[ $id ] ) ) return $memo[ $id ];
+	$memo[ $id ] = array();
+	$out = ww_read_sizes( $p );
+	if ( ! $out && ( $c = ww_colour_parent( $p ) ) ) $out = array_values( array_filter( ww_read_sizes( $c[0] ), fn( $z ) => $z['c'] === $c[1] ) );
+	return $memo[ $id ] = $out;
+}
+
+/** Sizes with variation id, stock and price, in wearing order. */
+function ww_read_sizes( WC_Product $p ) {
+	$out = array();
+	if ( ! $p->is_type( 'variable' ) ) return $out;
+	foreach ( $p->get_children() as $id ) {
+		$v = wc_get_product( $id );
+		if ( ! $v || 'publish' !== $v->get_status() || '' === $v->get_price() ) continue;
+		$at = array_filter( $v->get_variation_attributes(), 'strlen' );
+		if ( ! $at ) continue;
+		$size = $col = '';
+		foreach ( $at as $k => $x ) {
+			if ( false !== stripos( $k, 'colo' ) ) $col = $x; else $size = $x;
+		}
+		if ( '' === $size ) { $size = $col; $col = ''; }
+		$t = $col && taxonomy_exists( 'pa_colour' ) ? get_term_by( 'slug', $col, 'pa_colour' ) : null;
+		$q = $v->managing_stock() ? (int) $v->get_stock_quantity() : null;
+		$out[] = array( 'id' => $id, 'c' => $col, 'cn' => $t ? $t->name : ucwords( str_replace( '-', ' ', $col ) ), 'img' => $col ? (string) wp_get_attachment_image_url( $v->get_image_id(), 'woocommerce_single' ) : '', 's' => ww_size( $size ), 'in' => $v->is_in_stock(), 'q' => $q, 'p' => (float) wc_get_price_to_display( $v ), 'm' => (float) wc_get_price_to_display( $v, array( 'price' => $v->get_regular_price() ) ) );
+	}
+	$o = array_flip( array( 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL' ) );
+	usort( $out, fn( $a, $b ) => ( $o[ $a['s'] ] ?? 50 + (int) $a['s'] ) <=> ( $o[ $b['s'] ] ?? 50 + (int) $b['s'] ) );
+	return $out;
+}
+
+function ww_can( WC_Product $p ) {
+	$z = ww_sizes( $p );
+	return $z ? (bool) array_filter( array_column( $z, 'in' ) ) : ( $p->is_in_stock() && $p->is_purchasable() && ! $p->is_type( 'variable' ) );
+}
+
+function ww_prices( WC_Product $p ) {
+	$z = '' === $p->get_price() ? ww_sizes( $p ) : array();
+	if ( $z ) { $n = min( array_column( $z, 'p' ) ); $m = min( array_column( $z, 'm' ) ); return array( $n, $m, $m > $n ? (int) round( 100 - $n / $m * 100 ) : 0 ); }
+	$v = $p->is_type( 'variable' );
+	$now = $v ? $p->get_variation_price( 'min', true ) : wc_get_price_to_display( $p );
+	$mrp = $v ? $p->get_variation_regular_price( 'min', true ) : wc_get_price_to_display( $p, array( 'price' => $p->get_regular_price() ) );
+	return array( (float) $now, (float) $mrp, $mrp > $now ? (int) round( 100 - $now / $mrp * 100 ) : 0 );
+}
+
+/** Product cards for the two rails. */
+function ww_rail( $ids ) {
+	foreach ( $ids as $id ) {
+		$p = wc_get_product( $id );
+		if ( ! $p || ! $p->is_visible() || ( '' === $p->get_price() && ! ww_sizes( $p ) ) ) continue;
+		list( $n, $m, $o ) = ww_prices( $p );
+		printf( '<a href="%s">%s<b>%s</b><span class="pr"><strong>%s</strong>%s</span><span class="sb">%s</span></a>', esc_url( $p->get_permalink() ), $p->get_image( 'woocommerce_thumbnail', array( 'loading' => 'lazy', 'alt' => '', 'sizes' => '(min-width:768px) 260px, 46vw' ) ), esc_html( $p->get_name() ), esc_html( ww_rs( $n ) ), $o ? ' <s>' . esc_html( ww_rs( $m ) ) . '</s> <em>' . (int) $o . '% off</em>' : '', ww_can( $p ) ? 'Select size' : 'Sold out' );
+	}
+}
