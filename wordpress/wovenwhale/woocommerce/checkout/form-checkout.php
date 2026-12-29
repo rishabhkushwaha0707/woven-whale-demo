@@ -12,7 +12,7 @@ do_action( 'woocommerce_before_checkout_form', $checkout ); ?>
 <?php $fd( 'billing_first_name', 'Full name', 'autocomplete="name" autocapitalize="words" enterkeyhint="next"' );
 $fd( 'billing_phone', 'Mobile number, for delivery updates', 'type="tel" inputmode="numeric" autocomplete="tel-national" enterkeyhint="next"', '<span class="pre">+91</span>' );
 $fd( 'billing_postcode', 'PIN code', 'inputmode="numeric" maxlength="6" autocomplete="postal-code" enterkeyhint="next"' ); ?>
-<p id="kd" class="kd" role="status" hidden></p>
+
 <div class="two2"><?php $fd( 'billing_city', 'City', 'autocomplete="address-level2" enterkeyhint="next"' ); ?><div class="fd fsel" data-fd="billing_state"><select id="billing_state" name="billing_state" autocomplete="address-level1" aria-describedby="e_billing_state"><option value="">Choose</option><?php $st = $checkout->get_value( 'billing_postcode' ) ? $checkout->get_value( 'billing_state' ) : ''; foreach ( WC()->countries->get_states( 'IN' ) as $k => $l ) printf( '<option value="%s"%s>%s</option>', esc_attr( $k ), selected( $k, $st, false ), esc_html( html_entity_decode( $l ) ) ); ?></select><label for="billing_state">State</label><p class="er" id="e_billing_state" role="alert"></p></div></div>
 <?php $fd( 'billing_address_1', 'House, flat, street and area', 'autocomplete="address-line1" enterkeyhint="next"' ); $fd( 'billing_address_2', 'Landmark (optional)', 'autocomplete="address-line2" enterkeyhint="next"' ); $fd( 'billing_email', 'Email for the receipt (optional)', 'type="email" autocomplete="email" enterkeyhint="done"' ); ?>
 <input type="hidden" name="billing_country" id="billing_country" value="IN">
