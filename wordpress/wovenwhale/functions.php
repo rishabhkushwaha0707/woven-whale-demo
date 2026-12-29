@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.15' );
+define( 'WW_VER', '0.9.16' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -58,6 +58,8 @@ add_filter( 'woocommerce_add_to_cart_fragments', function ( $f ) { $f['#count'] 
 function ww_rs( $n ) { return '₹' . number_format_i18n( (float) $n, fmod( (float) $n, 1 ) ? 2 : 0 ); }
 function ww_icon( $d ) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . esc_attr( $d ) . '"/></svg>'; }
 
+/** What a customer should know before buying, such as a semi-sheer cloth. The product's own words, else the zari note. */
+function ww_know( $p ) { $k = trim( (string) ( ww_info( $p->get_slug(), $p->get_id() )['know'] ?? '' ) ); return $k ?: ( 'zari' === ww_tags( $p )[0] ? trim( (string) ww_v( 'product', 'words', 'zari' ) ) : '' ); }
 /** Fabric, care and craft words for a product, from inc/products.json. New products get none and fall back to their own WooCommerce text. */
 function ww_info( $slug, $id = 0 ) {
 	static $all = null;

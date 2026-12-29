@@ -32,7 +32,7 @@ function ww_index() {
 		$g = $p->get_gallery_image_ids(); $d = $p->get_date_created();
 		$x[ $p->get_id() ] = array(
 			'id' => $p->get_id(), 'slug' => $p->get_slug(), 'n' => $p->get_name(), 'u' => $p->get_permalink(), 'p' => $n, 'm' => $m, 'o' => $o, 'in' => ww_can( $p ),
-			'i' => (int) $p->get_image_id(), 'i2' => (int) ( $g[0] ?? 0 ), 'c' => $cat, 'k' => $kind, 'col' => $col, 'short' => $short ?: $p->get_name(), 'sub' => $sub ?: ucfirst( trim( ( ww_cats()[ $cat ][0] ?? '' ) . ' ' . $kind ) ),
+			'i' => (int) $p->get_image_id(), 'i2' => (int) ( $g[0] ?? 0 ), 'c' => $cat, 'k' => $kind, 'kn' => ww_know( $p ), 'col' => $col, 'short' => $short ?: $p->get_name(), 'sub' => $sub ?: ucfirst( trim( ( ww_cats()[ $cat ][0] ?? '' ) . ' ' . $kind ) ),
 			'd' => $d ? $d->getTimestamp() : 0, 's' => (int) $p->get_total_sales(), 'nw' => $d && $d->getTimestamp() > time() - (int) ww_v( 'shop', 'list', 'new' ) * DAY_IN_SECONDS, 'sale' => has_term( 'sale', 'product_cat', $p->get_id() ),
 			'r' => $p->get_review_count() ? array( round( (float) $p->get_average_rating(), 1 ), $p->get_review_count() ) : null,
 			'z' => array_map( fn( $z ) => array( $z['id'], $z['s'], $z['in'] ? 1 : 0, $z['c'] ), ww_sizes( $p ) ),
@@ -79,8 +79,8 @@ const WW_HEART = 'M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 
 function ww_lcard( $x, $n = 9 ) {
 	$pr = '<strong>' . ww_rs( $x['p'] ) . '</strong>' . ( $x['o'] ? '<s>' . ww_rs( $x['m'] ) . '</s><em>' . $x['o'] . '% off</em>' : '' );
 	$star = $x['r'] ? '<span class="rt0"><span class="vh">Rated </span>' . number_format( $x['r'][0], 1 ) . ww_icon( 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.200l1.100-6.200L3 9.600l6.200-.9z' ) . '<small>' . (int) $x['r'][1] . '</small></span>' : '';
-	return sprintf( '<article class="lc" data-id="%d" data-c="%s" data-k="%s" data-col="%s" data-p="%s" data-o="%d" data-d="%d" data-s="%d" data-in="%d" data-sale="%d" data-z="%s"><a href="%s"><span class="im">%s%s%s</span><span class="tx"><b>%s</b><small>%s</small><span class="pr">%s</span></span></a><div class="ft">%s%s</div><button type="button" class="hb" data-h="%d" aria-pressed="false" aria-label="Save %s">%s</button></article>',
-		$x['id'], esc_attr( $x['c'] ), esc_attr( $x['k'] ), esc_attr( $x['col'] ), esc_attr( $x['p'] ), $x['o'], $x['d'], $x['s'], $x['in'], $x['sale'], esc_attr( wp_json_encode( $x['z'] ) ), esc_url( $x['u'] ),
+	return sprintf( '<article class="lc" data-id="%d" data-c="%s" data-k="%s" data-col="%s" data-p="%s" data-o="%d" data-d="%d" data-s="%d" data-in="%d" data-sale="%d" data-z="%s"%s><a href="%s"><span class="im">%s%s%s</span><span class="tx"><b>%s</b><small>%s</small><span class="pr">%s</span></span></a><div class="ft">%s%s</div><button type="button" class="hb" data-h="%d" aria-pressed="false" aria-label="Save %s">%s</button></article>',
+		$x['id'], esc_attr( $x['c'] ), esc_attr( $x['k'] ), esc_attr( $x['col'] ), esc_attr( $x['p'] ), $x['o'], $x['d'], $x['s'], $x['in'], $x['sale'], esc_attr( wp_json_encode( $x['z'] ) ), empty( $x['kn'] ) ? '' : ' data-w="' . esc_attr( ww_tok( $x['kn'] ) ) . '"', esc_url( $x['u'] ),
 		wp_get_attachment_image( $x['i'], 'woocommerce_single', false, array( 'alt' => '', 'loading' => $n < 2 ? 'eager' : 'lazy', 'fetchpriority' => $n < 1 ? 'high' : 'auto', 'sizes' => '(min-width:1100px) 300px, (min-width:768px) 32vw, 48vw' ) ),
 		! $x['in'] ? '<span class="ot">' . ww_t( ww_v( 'product', 'words', 'out' ) ) . '</span>' : ( $x['nw'] ? '<span class="ot">' . ww_t( ww_v( 'shop', 'list', 'newl' ) ) . '</span>' : '' ), $star, esc_html( $x['short'] ), esc_html( $x['sub'] ), $pr, WW_ONLINE_OFF > 0 ? '<span class="on5"><strong>' . ww_rs( ww_online( $x['p'] ) ) . '</strong> online</span>' : '<span class="on5"></span>',
 		$x['in'] ? '<button type="button" class="qa" data-qa="' . $x['id'] . '" aria-label="Add ' . esc_attr( $x['n'] ) . ' to bag">Add</button>' : '', $x['id'], esc_attr( $x['n'] ), ww_icon( WW_HEART ) );
