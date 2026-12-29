@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.6' );
+define( 'WW_VER', '0.9.7' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -222,21 +222,15 @@ remove_action( 'wp_head', 'print_emoji_detection_script', 7 ); remove_action( 'w
 add_action( 'after_setup_theme', function () { add_image_size( 'ww_card', 480 ); add_image_size( 'ww_shot', 900 ); } );
 /* Big product photo: very sharp phone screens get the 900 px copy, which still has more than two dots per point. A tap opens the full photo. */
 const WW_SHOT = '(min-width:1100px) 640px, (min-width:768px) 50vw, (min-resolution:2.5dppx) 69vw, 100vw';
-/* An older speed add-on asks for a second copy of the main photo, in a size the page does not use. */
-add_action( 'template_redirect', function () {
-	global $wp_filter; if ( empty( $wp_filter['wp_head'] ) || ! defined( 'WPMU_PLUGIN_DIR' ) ) return;
-	foreach ( $wp_filter['wp_head']->callbacks as $pr => $l ) foreach ( $l as $c ) {
-		try { $fn = $c['function']; $r = is_array( $fn ) ? new ReflectionMethod( $fn[0], $fn[1] ) : new ReflectionFunction( $fn ); } catch ( Throwable $e ) { continue; }
-		$file = wp_normalize_path( (string) $r->getFileName() ); if ( 0 !== strpos( $file, wp_normalize_path( WPMU_PLUGIN_DIR ) ) ) continue;
-		if ( str_contains( (string) file_get_contents( $file, false, null, 0, 600 ), 'isolated performance' ) ) remove_action( 'wp_head', $fn, $pr );
-	}
-}, 1 );
+/* An older speed add-on asks for a second copy of the main photo, in a size the page does not use. Only this theme's own request stays. */
+add_action( 'wp_head', function () { ob_start(); }, -1000 );
+add_action( 'wp_head', function () { $h = (string) ob_get_clean(); $n = preg_replace( '#<link(?=[^>]*\brel=["\']preload["\'])(?=[^>]*\bas=["\']image["\'])(?![^>]*\bdata-ww\b)[^>]*>\s*#i', '', $h ); echo null === $n ? $h : $n; }, PHP_INT_MAX ); // phpcs:ignore
 /* The next page starts to load when the pointer or finger reaches a link, not only on the click. Never for the bag, checkout or account. */
 add_filter( 'wp_speculation_rules_configuration', fn( $c ) => is_array( $c ) ? array( 'mode' => 'prefetch', 'eagerness' => 'moderate' ) : $c );
 add_filter( 'wp_speculation_rules_href_exclude_paths', fn( $p ) => array_merge( (array) $p, array( '/cart/*', '/checkout/*', '/account/*', '/my-account/*', '/wishlist/*', '/track-order/*', '/logout/*' ) ) );
 /* The browser is told about the biggest photo of the page before anything else. */
 add_action( 'wp_head', function () {
-	$one = function ( $u, $m = '', $set = '', $sz = '' ) { if ( $u ) echo '<link rel="preload" as="image" fetchpriority="high" href="' . esc_url( $u ) . '"' . ( $m ? ' media="' . esc_attr( $m ) . '"' : '' ) . ( $set ? ' imagesrcset="' . esc_attr( $set ) . '" imagesizes="' . esc_attr( $sz ) . '"' : '' ) . ">\n"; };
+	$one = function ( $u, $m = '', $set = '', $sz = '' ) { if ( $u ) echo '<link data-ww rel="preload" as="image" fetchpriority="high" href="' . esc_url( $u ) . '"' . ( $m ? ' media="' . esc_attr( $m ) . '"' : '' ) . ( $set ? ' imagesrcset="' . esc_attr( $set ) . '" imagesizes="' . esc_attr( $sz ) . '"' : '' ) . ">\n"; };
 	if ( is_front_page() && $b = ww_v( 'home', 'banners', 'rows' )[0] ?? null ) { $m = str_starts_with( $b['img'], 'a:' ) ? ww_im( $b['img'] . '_m' ) : null; if ( $m ) $one( $m[0], '(max-width:767px)' ); $one( ww_im( $b['img'] )[0] ?? '', $m ? '(min-width:768px)' : '' ); }
 	elseif ( is_product() && $i = get_post_thumbnail_id( get_queried_object_id() ) ) $one( wp_get_attachment_image_url( $i, 'woocommerce_single' ), '', (string) wp_get_attachment_image_srcset( $i, 'woocommerce_single' ), WW_SHOT );
 	elseif ( is_page() && preg_match_all( '#(?:%IMG%|/wovenwhale/assets/img)/(zs_loom_m|zs_loom|h_two|zp_\w+?)\.webp#', get_post_field( 'post_content', get_queried_object_id() ), $m ) ) { $i = array_slice( array_unique( $m[1] ), 0, 2 ); $x = WW_URI . '/assets/img/'; if ( 'zs_loom_m' === $i[0] ) { $one( $x . 'zs_loom_m.webp', '(max-width:767px)', "{$x}zs_loom_m-s.webp 560w, {$x}zs_loom_m.webp 768w", '95vw' ); $one( $x . 'zs_loom.webp', '(min-width:768px)' ); } else $one( "$x{$i[0]}.webp", '', "$x{$i[0]}-s.webp 560w, $x{$i[0]}.webp 1000w", '(min-width:768px) 45vw, 92vw' ); }
