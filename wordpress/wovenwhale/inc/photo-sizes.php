@@ -26,7 +26,7 @@ add_action( 'wp_ajax_ww_sizes', function () {
 	wp_send_json_success( ww_sizes_batch( $_POST['at'] ?? 0 ) ); // phpcs:ignore
 } );
 /* A new size asked for by the theme: the copies are made in the background, a few at a time, after the theme is switched on or updated. */
-const WW_SIZES = 2;
+const WW_SIZES = 3;
 add_action( 'init', function () { if ( (int) get_option( 'ww_sizes_v' ) !== WW_SIZES && ! wp_next_scheduled( 'ww_sizes_cron' ) ) wp_schedule_single_event( time() + 30, 'ww_sizes_cron' ); } );
 add_action( 'ww_sizes_cron', function () {
 	if ( get_transient( 'ww_sizes_lock' ) ) return; set_transient( 'ww_sizes_lock', 1, 5 * MINUTE_IN_SECONDS );
