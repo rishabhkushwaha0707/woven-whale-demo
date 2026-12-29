@@ -76,6 +76,8 @@ add_filter( 'pre_http_request', function ( $r, $a, $url ) {
 	$h = (string) wp_parse_url( $url, PHP_URL_HOST );
 	foreach ( array( 'newdesign.wovenwhale.com', 'wordpress.org', 'woocommerce.com', 'localhost' ) as $ok ) if ( $h === $ok || str_ends_with( $h, '.' . $ok ) ) return $r;
 	if ( ww_stg_msg( $h, $url, $a['body'] ?? '' ) ) return $r;
+	/* Instagram: reading posts only. */
+	if ( 'GET' === strtoupper( $a['method'] ?? 'GET' ) && ( preg_match( '/(^|\.)(graph\.instagram\.com|cdninstagram\.com|fbcdn\.net|smashballoon\.com)$/', $h ) || ( 'graph.facebook.com' === $h && preg_match( '#^/(v[\d.]+/)?(me/accounts|\d+(/media)?)$#', (string) wp_parse_url( $url, PHP_URL_PATH ) ) ) ) ) return $r;
 	return new WP_Error( 'ww_staging', 'Blocked on staging: ' . $h );
 }, PHP_INT_MAX, 3 );
 /* Hidden from Google. */
