@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.12' );
+define( 'WW_VER', '0.9.13' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -153,6 +153,7 @@ if ( is_admin() ) { require WW_DIR . '/inc/setup.php'; require WW_DIR . '/inc/ad
 require WW_DIR . '/inc/settings-admin.php';
 require WW_DIR . '/inc/seo.php';
 require WW_DIR . '/inc/photo-sizes.php';
+require WW_DIR . '/inc/light.php';
 require WW_DIR . '/inc/fastrr.php';
 require WW_DIR . '/inc/warm.php';
 require WW_DIR . '/inc/track.php';
