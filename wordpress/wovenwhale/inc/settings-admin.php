@@ -147,13 +147,14 @@ function ww_export() {
 	$o = (array) get_option( 'ww_set', array() ); $o = ww_each_media( $o, fn( $v ) => (string) wp_get_attachment_url( (int) $v ) );
 	$p = array(); foreach ( get_posts( array( 'post_type' => 'product', 'numberposts' => -1, 'post_status' => 'any', 'meta_key' => '_ww_info' ) ) as $x ) $p[ $x->post_name ] = get_post_meta( $x->ID, '_ww_info', true ); // phpcs:ignore
 	$g = array(); foreach ( array_unique( array_merge( WW_PAGES, array_map( fn( $c ) => trim( $c['story'], '/' ), ww_v( 'shop', 'cats', 'rows' ) ) ) ) as $s ) if ( $s && ( $x = get_page_by_path( $s ) ) ) $g[ $s ] = array( $x->post_title, $x->post_content );
-	return array( 'ww' => 1, 'from' => home_url(), 'version' => WW_VER, 'set' => $o, 'products' => $p, 'pages' => $g );
+	return array( 'ww' => 1, 'from' => home_url(), 'version' => WW_VER, 'set' => $o, 'products' => $p, 'pages' => $g, 'order' => (array) get_option( 'ww_order', array() ) );
 }
 function ww_import( $j ) {
 	$miss = 0; $get = function ( $u ) use ( &$miss ) { $id = ww_fetch( $u ); if ( ! $id ) $miss++; return $id ? (string) $id : ''; };
 	$o = ww_each_media( (array) ( $j['set'] ?? array() ), $get ); update_option( 'ww_set_before', get_option( 'ww_set', array() ), false ); $clean = array();
 	foreach ( ww_schema() as $t => $x ) foreach ( $x[2] as $s => $y ) foreach ( $y[2] as $k => $f ) if ( isset( $o[ $t ][ $s ][ $k ] ) ) { $v = $o[ $t ][ $s ][ $k ]; if ( in_array( $f['t'], array( 'cols', 'products' ), true ) ) $v = explode( ',', $v ); if ( 'rows' === $f['t'] ) foreach ( (array) $v as $i => $r ) foreach ( $f['f'] as $q => $g ) if ( 'cols' === $g['t'] && isset( $r[ $q ] ) ) $v[ $i ][ $q ] = explode( ',', $r[ $q ] ); $clean[ $t ][ $s ][ $k ] = ww_clean( $f, $v ); }
 	foreach ( array( '_order', '_off' ) as $k ) if ( isset( $o['home'][ $k ] ) ) $clean['home'][ $k ] = array_map( 'sanitize_key', (array) $o['home'][ $k ] );
+	$po = array(); foreach ( (array) ( $j['order'] ?? array() ) as $k => $v ) if ( ! empty( $v['s'] ) ) $po[ sanitize_title( $k ) ] = array( 's' => array_map( 'sanitize_title', (array) $v['s'] ), 'x' => array_map( 'sanitize_title', (array) ( $v['x'] ?? array() ) ), 'new' => in_array( $v['new'] ?? '', array( 'first', 'no' ), true ) ? $v['new'] : 'last' ); if ( isset( $j['order'] ) ) update_option( 'ww_order', $po );
 	update_option( 'ww_set', $clean ); $np = 0; $ng = 0;
 	foreach ( (array) ( $j['products'] ?? array() ) as $s => $w ) if ( is_array( $w ) && ( $p = get_page_by_path( sanitize_title( $s ), OBJECT, 'product' ) ) ) { update_post_meta( $p->ID, '_ww_info', wp_slash( map_deep( $w, 'sanitize_textarea_field' ) ) ); $np++; }
 	$from = untrailingslashit( esc_url_raw( $j['from'] ?? '' ) );

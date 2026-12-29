@@ -7,16 +7,21 @@ elseif ( is_search() ) {
 	$q = trim( get_search_query( false ) ); $title = 'Results for “' . $q . '”'; $only = array_keys( array_filter( ww_index(), fn( $x ) => ww_match( $q, $x ) ) );
 } elseif ( is_product_taxonomy() ) {
 	$t = get_queried_object(); $title = html_entity_decode( $t->name );
-	$map = array( 'kurthas' => 'kurta', 'kurtas' => 'kurta', 'sale' => 'sale', 'ikat' => 'ikat', 'jamdani' => 'jamdani', 'kalamkari' => 'kalamkari', 'zari-shirts' => 'zari', 'printed-shirt' => 'print', 'linen-pants' => 'trouser', 'trousers' => 'trouser', 'linen-shirts' => 'linen', 'shirts' => 'shirt', 'men' => '', 'mens-clothing' => '' );
+	$map = WW_CAT_MAP;
 	if ( 'product_cat' === $t->taxonomy && isset( $map[ $t->slug ] ) && ( '' === $map[ $t->slug ] || isset( ww_cats()[ $map[ $t->slug ] ] ) ) ) { $cat = $map[ $t->slug ]; $title = $cat ? ww_cats()[ $cat ][0] : ww_tok( ww_v( 'shop', 'list', 'title' ) ); }
 	elseif ( 'new-arrivals' === $t->slug ) $sort = 'new';
 	else $only = get_posts( array( 'post_type' => 'product', 'numberposts' => -1, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => $t->taxonomy, 'terms' => $t->term_id ) ) ) ); // phpcs:ignore
 }
 $gc = sanitize_key( $_GET['craft'] ?? '' ); if ( $gc && isset( ww_cats()[ $gc ] ) && ! is_search() ) { $cat = $gc; $title = ww_cats()[ $gc ][0]; } // phpcs:ignore
 $all = ww_index(); if ( null !== $only ) $all = array_intersect_key( $all, array_flip( $only ) );
-/* Recommended: in stock first, then a mix of what sells and what is new. */
-$now = time();
-uasort( $all, fn( $a, $b ) => array( $b['in'], $b['s'] + max( 0, 60 - ( $now - $b['d'] ) / DAY_IN_SECONDS ) ) <=> array( $a['in'], $a['s'] + max( 0, 60 - ( $now - $a['d'] ) / DAY_IN_SECONDS ) ) );
+/* Order and choice by hand, else automatic (inc/order.php). */
+$ok = is_search() ? '' : ( $cat ? "c-$cat" : ( $lp ? ( in_array( get_post_field( 'post_name' ), array( 'shop', 'shop-full-width' ), true ) ? 'men' : get_post_field( 'post_name' ) ) : ( isset( $t ) && null !== $only ? 't-' . $t->slug : ( 'new' === $sort ? 'new-arrivals' : 'men' ) ) ) );
+$hl = $ok ? ww_hand_list( $ok ) : null; $rest = 'men' !== $ok && null === $only ? ww_hand_list( 'men' ) : null;
+if ( $hl && in_array( $cat, array( 'shirt', 'kurta' ), true ) ) { /* the All button still opens the whole shop */
+	$more = array_diff_key( $rest ?? ww_auto_order( $all, 'rec' ), $hl ); foreach ( $hl as $i => $x ) $hl[ $i ]['k'] = $cat; foreach ( $more as $i => $x ) if ( $x['k'] === $cat ) $more[ $i ]['k'] = '-'; $all = $hl + $more;
+} elseif ( $hl ) { $all = $hl; $sort = 'rec'; if ( $cat ) { $only = array_keys( $hl ); $cat = ''; } }
+elseif ( $rest && in_array( $cat, array( 'shirt', 'kurta' ), true ) ) $all = $rest + ww_auto_order( array_filter( array_diff_key( $all, $rest ), fn( $x ) => $x['k'] === $cat ), 'rec' );
+else $all = ww_auto_order( $all, 'rec' );
 $w = '<svg class="whale" viewBox="0 0 1000 1142" aria-hidden="true"><use href="#whale"></use></svg>';
 /* A page for one type is the shop with that type chosen. */
 $kind = in_array( $cat, array( 'shirt', 'kurta' ), true ) ? $cat : ''; if ( $kind ) $cat = '';

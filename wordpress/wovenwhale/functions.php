@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.10' );
+define( 'WW_VER', '0.9.11' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -143,6 +143,7 @@ require WW_DIR . '/inc/words.php';
 require WW_DIR . '/inc/settings.php';
 require WW_DIR . '/inc/bag.php';
 require WW_DIR . '/inc/shop.php';
+require WW_DIR . '/inc/order.php';
 require WW_DIR . '/inc/account.php';
 require WW_DIR . '/inc/profile.php';
 require WW_DIR . '/inc/orders.php';

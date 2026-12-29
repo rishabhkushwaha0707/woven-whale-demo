@@ -48,6 +48,9 @@ function ww_in_cat( $x, $c ) {
 	return in_array( $c, array( 'shirt', 'kurta', 'trouser' ), true ) ? $x['k'] === $c : $x['c'] === $c;
 }
 
+/** WooCommerce categories that show one of our groups. */
+const WW_CAT_MAP = array( 'kurthas' => 'kurta', 'kurtas' => 'kurta', 'sale' => 'sale', 'ikat' => 'ikat', 'jamdani' => 'jamdani', 'kalamkari' => 'kalamkari', 'zari-shirts' => 'zari', 'printed-shirt' => 'print', 'linen-pants' => 'trouser', 'trousers' => 'trouser', 'linen-shirts' => 'linen', 'shirts' => 'shirt', 'men' => '', 'mens-clothing' => '' );
+
 /** WordPress pages that show the listing, and what they start with. */
 const WW_LIST_PAGES = array( 'men' => '', 'shop' => '', 'shop-full-width' => '', 'essentials' => '', 'premium-edit' => '|high', 'new-arrivals' => '|new', 'best-sellers' => '|best' );
 function ww_list_page() {
