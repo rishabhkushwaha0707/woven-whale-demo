@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.0' );
+define( 'WW_VER', '0.9.1' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -200,13 +200,22 @@ add_filter( 'option_custom-css-js-tree', fn( $v ) => is_admin() ? $v : array() )
 
 /* LiteSpeed must not rewrite this theme's styles or photos. Its "critical CSS" was made from the old theme, and "remove unused CSS" would take away the
    styles of menus, the bag and pop-ups. The theme already sends small files and lazy photos. Page caching and script delay stay as they are set in LiteSpeed. */
-add_action( 'init', function () {
+function ww_ls_off() {
 	if ( is_admin() ) return;
 	foreach ( array( 'optm-ucss', 'optm-css_async', 'optm-css_async_inline', 'optm-ccss_per_url', 'optm-css_comb', 'optm-css_comb_ext_inl', 'optm-css_min', 'media-lazy', 'media-placeholder_resp', 'media-placeholder_resp_async', 'media-lqip' ) as $k ) {
 		do_action( 'litespeed_conf_force', $k, false );
 		if ( class_exists( '\LiteSpeed\Conf' ) && is_callable( array( '\LiteSpeed\Conf', 'cls' ) ) ) { $c = \LiteSpeed\Conf::cls(); if ( method_exists( $c, 'force_option' ) ) $c->force_option( $k, false ); }
 	}
-}, 0 );
+}
+/* Three times, because an older speed add-on switches some of them on again for product pages. */
+add_action( 'init', 'ww_ls_off', 0 ); add_action( 'wp', 'ww_ls_off', PHP_INT_MAX ); add_action( 'template_redirect', 'ww_ls_off', PHP_INT_MAX );
+add_filter( 'style_loader_tag', fn( $t ) => is_admin() || str_contains( $t, 'data-no-optimize' ) ? $t : preg_replace( '/<link(?=\s)/', '<link data-no-optimize="1"', $t ), 99 );
+/* Style files of the form, Instagram and review plugins only on pages that use them. */
+add_action( 'wp_enqueue_scripts', function () {
+	$c = is_singular() ? (string) get_post_field( 'post_content', get_queried_object_id() ) : '';
+	foreach ( array( '#/plugins/contact-form-7/#' => '[contact-form', '#/plugins/instagram-feed/#' => '[instagram-feed', '#/plugins/reviews-feed/#' => '[reviews-feed' ) as $re => $tag ) if ( ! str_contains( $c, $tag ) )
+		foreach ( wp_styles()->queue as $h ) if ( isset( wp_styles()->registered[ $h ] ) && preg_match( $re, (string) wp_styles()->registered[ $h ]->src ) ) wp_dequeue_style( $h );
+}, PHP_INT_MAX );
 /* Emoji pictures: every phone and computer shows emoji without this script. */
 remove_action( 'wp_head', 'print_emoji_detection_script', 7 ); remove_action( 'wp_print_styles', 'print_emoji_styles' ); remove_action( 'wp_enqueue_scripts', 'wp_enqueue_emoji_styles' );
 add_action( 'after_setup_theme', function () { add_image_size( 'ww_card', 480 ); } );
@@ -240,7 +249,7 @@ add_filter( 'script_loader_tag', function ( $t, $h, $src ) {
 	return preg_replace( '/<script(?=[^>]*\ssrc=)/', '<script defer', $t );
 }, 98, 3 );
 /* The WhatsApp button's own styles do not hold back the page. WordPress block styles are only for written pages. */
-add_filter( 'style_loader_tag', fn( $t, $h, $u ) => ! is_admin() && str_contains( $u, 'click-to-chat-for-whatsapp' ) ? str_replace( array( "media='all'", 'media="all"' ), 'media="print" onload="this.media=\'all\'"', $t ) : $t, 98, 3 );
+add_filter( 'style_loader_tag', fn( $t, $h, $u ) => ! is_admin() && ( str_contains( $u, 'click-to-chat-for-whatsapp' ) || ( str_contains( $u, 'pickrr.com/' ) && ! is_checkout() ) ) ? str_replace( array( "media='all'", 'media="all"' ), 'media="print" onload="this.media=\'all\'"', $t ) : $t, 98, 3 );
 add_action( 'wp_enqueue_scripts', function () { if ( in_array( ww_kind(), array( 'home', 'list', 'product' ), true ) ) foreach ( array( 'wp-block-library', 'classic-theme-styles', 'global-styles' ) as $h ) wp_dequeue_style( $h ); }, 100 );
 /* Cache plugins delay scripts and photos. The shop's own script, and the first photo on each page, must not wait. */
 const WW_NOW = array( 'data-no-optimize' => '1', 'data-no-defer' => '1' );
