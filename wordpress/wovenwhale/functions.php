@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.7' );
+define( 'WW_VER', '0.9.8' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -53,7 +53,7 @@ function ww_count() {
 	$n = WC()->cart ? WC()->cart->get_cart_contents_count() : 0;
 	return '<span id="count">' . ( $n ? (int) $n : '' ) . '</span>';
 }
-add_filter( 'woocommerce_add_to_cart_fragments', function ( $f ) { $f['#count'] = ww_count(); return $f; } );
+add_filter( 'woocommerce_add_to_cart_fragments', function ( $f ) { $f['#count'] = ww_count(); if ( isset( $_POST['ww_bag'] ) ) $f['ww-bag'] = wp_json_encode( array( 'html' => ww_bag(), 'count' => WC()->cart->get_cart_contents_count(), 'offers' => ww_offer_list() ) ); return $f; } );
 
 function ww_rs( $n ) { return '₹' . number_format_i18n( (float) $n, fmod( (float) $n, 1 ) ? 2 : 0 ); }
 function ww_icon( $d ) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . esc_attr( $d ) . '"/></svg>'; }
@@ -249,7 +249,7 @@ add_filter( 'the_content', function ( $h ) {
 add_action( 'wp_head', function () { if ( ! ww_fonts_url() && ! in_array( ww_kind(), array( 'product', 'list' ), true ) ) foreach ( array( 'outfit', 'iserif-i' ) as $n ) echo '<link rel="preload" as="font" type="font/woff2" crossorigin href="' . esc_url( WW_URI . "/assets/fonts/$n.woff2" ) . "\">\n"; }, 1 );
 /* jQuery does not hold back the page either. Small plugin codes that call it before it is there are remembered and run right after it has loaded. */
 function ww_jq_later() { return did_action( 'template_redirect' ) && ! is_admin() && ! is_checkout() && ! is_cart() && ! is_account_page() && ! is_customize_preview() && ! wp_scripts()->get_data( 'jquery-core', 'after' ); }
-add_action( 'wp_head', function () { if ( ww_jq_later() ) echo '<script data-no-optimize="1" data-no-defer="1">!function(w){if(w.jQuery)return;var q=[];function s(e){var p=new Proxy({},{get:function(_,k){if(typeof k==="symbol"||k==="then")return;return function(){e.m.push([k,arguments]);return p}}});return p}var j=function(){var e={a:arguments,m:[]};q.push(e);return s(e)};j=new Proxy(j,{get:function(t,k){if(typeof k==="symbol")return t[k];if(k==="fn")return{};return function(){q.push({k:k,a:arguments,m:[]})}}});w.jQuery=j;w.addEventListener("DOMContentLoaded",function(){if(w.jQuery===j)return;q.forEach(function(e){try{var r=e.k?w.jQuery[e.k].apply(w.jQuery,e.a):w.jQuery.apply(w,e.a);e.m.forEach(function(c){r=r[c[0]].apply(r,c[1])})}catch(x){console.error(x)}});q=[]})}(window)</script>' . "\n"; }, 0 );
+add_action( 'wp_head', function () { if ( ww_jq_later() ) echo '<script data-no-optimize="1" data-no-defer="1">!function(w){if(w.jQuery)return;var q=[];function s(e){var p=new Proxy({},{get:function(_,k){if(typeof k==="symbol"||k==="then")return;return function(){e.m.push([k,arguments]);return p}}});return p}var j=function(){if(w.jQuery!==j)return w.jQuery.apply(this,arguments);var e={a:arguments,m:[]};q.push(e);return s(e)};j=new Proxy(j,{get:function(t,k){if(w.jQuery&&w.jQuery!==j)return w.jQuery[k];if(typeof k==="symbol")return t[k];if(k==="fn")return{};return function(){q.push({k:k,a:arguments,m:[]})}}});w.jQuery=j;w.addEventListener("DOMContentLoaded",function(){if(w.jQuery===j)return;q.forEach(function(e){try{var r=e.k?w.jQuery[e.k].apply(w.jQuery,e.a):w.jQuery.apply(w,e.a);e.m.forEach(function(c){r=r[c[0]].apply(r,c[1])})}catch(x){console.error(x)}});q=[]})}(window)</script>' . "\n"; }, 0 );
 add_filter( 'script_loader_tag', fn( $t, $h ) => 'jquery-core' === $h && ww_jq_later() && ! preg_match( '/<script[^>]*\s(defer|async)\b/', $t ) ? preg_replace( '/<script(?=[^>]*\ssrc=)/', '<script defer', $t ) : $t, 97, 2 );
 /* Measuring scripts wait until the page is drawn. They still run, in the same order. */
 const WW_LATER = '#/(facebook-for-woocommerce|sourcebuster|order-attribution|jquery-migrate|wp-consent-api|meta-capi-param-builder-clientjs|click-to-chat-for-whatsapp)#';

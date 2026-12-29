@@ -23,15 +23,21 @@ const ga=(n,d)=>{if(typeof window.gtag==='function'){try{gtag('event',n,d)}catch
   const c=a&&a.tagName==='A'&&e.target.closest('.lc,[data-gi]');if(c)ga('select_item',{item_list_id:LI,item_list_name:LN,items:[card(c,[...c.parentNode.children].indexOf(c))]})},true);
  if('IntersectionObserver'in window){const f=[];S.forEach(s=>{const e=$(s[1]);if(e)f.push([e,s[0],e.getBoundingClientRect().top])});f.sort((a,b)=>a[2]-b[2]);const o=new IntersectionObserver(l=>l.forEach(x=>{if(!x.isIntersecting||(x.intersectionRatio<.5&&x.intersectionRect.height<innerHeight*.4))return;const i=f.findIndex(y=>y[0]===x.target);ga('section_view',{section_name:f[i][1],section_order:i+1,page_path:location.pathname});o.unobserve(x.target)}),{threshold:[0,.1,.25,.5]});f.forEach(x=>o.observe(x[0]))}}
 /* add to bag: WooCommerce's own request, so its plugins hear about it */
-const add=async(id,q=1)=>{const j=await post('add_to_cart',{product_id:id,quantity:q});if(j.error||!j.fragments)throw 0;return j};
+const NOADD='Could not add it. Please check your internet and try again.',SOLD='This size has just sold out. Please choose another one.';
+const add=async(id,q=1)=>{const j=await post('add_to_cart',{product_id:id,quantity:q,ww_bag:1});if(j.error||!j.fragments)throw Object.assign(new Error('not added'),{sold:1});return j},sorry=e=>toast(e&&e.sold?SOLD:NOADD);
 /* The other plugins hear about it the way WooCommerce tells them. "jquery" is emptied so Site Kit does not send a second, empty add_to_cart: we send the full one. */
-const done=j=>{const F=j.fragments||{};for(const k in F)if(/^#count$/.test(k))$$(k).forEach(e=>e.outerHTML=F[k]);else if(k!=='ww-added'&&/facebook/.test(k)&&window.jQuery)jQuery(k).replaceWith(F[k]);
+/* The product is in the bag at this point. A fault in another plugin must never look like a failed add. */
+const done=j=>{try{const b=JSON.parse(j.fragments['ww-bag']);paint(b);fresh=Date.now()}catch{}try{tell(j)}catch(e){console.error('Another plugin failed after the add:',e)}};
+const tell=j=>{const F=j.fragments||{};for(const k in F)if(/^#count$/.test(k))$$(k).forEach(e=>e.outerHTML=F[k]);else if(k!=='ww-added'&&/facebook/.test(k)&&window.jQuery)jQuery(k).replaceWith(F[k]);
  let i=null;try{i=JSON.parse(F['ww-added'])}catch{}if(i){const{vid,...x}=i;ga('add_to_cart',{currency:GA.cur,value:x.price*x.quantity,items:[x]});if(window.glaGtagData)ga('add_to_cart',{send_to:'GLA',ecomm_pagetype:'cart',event_category:'ecommerce',items:[{id:'gla_'+vid,name:x.item_name,price:x.price,quantity:x.quantity,category:x.item_category,google_business_vertical:'retail'}],['developer_id.'+glaGtagData.developer_id]:true})}
  if(window.jQuery){const b=jQuery('<button>').attr({'data-product_id':i?i.item_id:'','data-quantity':i?i.quantity:1});b.jquery='';jQuery(document.body).trigger('added_to_cart',i?[F,j.cart_hash,b]:[F,j.cart_hash])}};
 const busy=(b,v)=>v?b.setAttribute('aria-busy','true'):b.removeAttribute('aria-busy');
 /* ---------- bag ---------- */
-const B=$('#bag'),offs=j=>{if(j.offers&&$('#ofl'))$('#ofl').outerHTML=j.offers},paint=j=>{$('#bagin').outerHTML=j.html;cnt(j.count);offs(j)};
-const bag=async(op,key='',val='')=>{B.setAttribute('aria-busy','true');try{const j=await post('ww_bag',{op,key,val});paint(j);if(j.msg)toast(j.msg);return j}catch{toast('That did not work. Please try again.')}finally{B.removeAttribute('aria-busy')}};
+const B=$('#bag'),offs=j=>{if(j.offers&&$('#ofl'))$('#ofl').outerHTML=j.offers},hash=()=>(document.cookie.match(/woocommerce_cart_hash=([^;]+)/)||[])[1]||'',store=(k,v)=>{try{v===undefined?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch{}},stored=k=>{try{return JSON.parse(sessionStorage.getItem(k))}catch{return null}};
+let fresh=0,shown='',bn=0;const paint=j=>{if(j.html!==shown||!$('#lines,#empty',B)){$('#bagin').outerHTML=j.html;shown=j.html}cnt(j.count);offs(j);store('ww-bag',{h:hash(),html:j.html,count:j.count})};
+/* Looking at the bag never greys it out: the last one is shown at once and checked quietly. Only a change shows the thin line at the top. */
+const bag=async(op,key='',val='')=>{const n=++bn,quiet=op==='get';if(!quiet)B.setAttribute('aria-busy','true');try{const j=await post('ww_bag',{op,key,val});if(n===bn){paint(j);fresh=Date.now()}if(j.msg)toast(j.msg);return j}catch{if(!quiet||!$('#lines,#empty',B))toast('That did not work. Please try again.')}finally{if(n===bn)B.removeAttribute('aria-busy')}};
+const last=()=>{const c=stored('ww-bag');if(c&&c.h&&c.h===hash()&&!$('#lines,#empty',B)){$('#bagin').outerHTML=c.html;shown=c.html;cnt(c.count);return true}return false};
 /* ---------- Fastrr: opens over the page with the bag, or with one product ---------- */
 const frReady=async()=>{if(!window.HeadlessCheckout?.checkout&&!document.querySelector('script[src*="'+WW.fr.split('?')[0]+'"]')){const s=document.createElement('script');s.src=WW.fr;document.head.append(s)}for(let i=0;i<70;i++){if(window.HeadlessCheckout?.checkout&&window.cart_product_details)return true;await new Promise(r=>setTimeout(r,100))}return false};
 const frWarm=()=>{if(WW.fr)frReady()};
@@ -41,10 +47,10 @@ const pay=async(only,own)=>{const back=()=>own?own():(location.href=WW.checkout)
  $$('dialog[open]').forEach(d=>{if(d!==B||!cartPg)d.close()});HeadlessCheckout.checkout(null,items,j.code||null);await new Promise(r=>setTimeout(r,1500))};
 B.addEventListener('click',async e=>{const b=e.target.closest('[data-pay]');if(!b||!WW.fr||e.ctrlKey||e.metaKey)return;e.preventDefault();if(b.getAttribute('aria-busy'))return;busy(b,1);try{await pay()}finally{busy(b,0)}});
 const cartPg=!!$('[data-openbag]');if(cartPg)$('#info').replaceChildren(Object.assign(document.createElement('h1'),{className:'vh',textContent:'Your bag'}),B);
-const bagGo=()=>{if(cartPg){if(!B.open)B.show();scrollTo(0,0)}else open(B);frWarm();return bag('get')};
+const bagGo=()=>{if(cartPg){if(!B.open){B.show();if(B.contains(document.activeElement))document.activeElement.blur()}scrollTo(0,0)}else open(B);frWarm();if($('#lines,#empty',B)&&Date.now()-fresh<4000)return Promise.resolve();last();return bag('get')};
 B.addEventListener('change',e=>{const t=e.target;if(t.dataset.bq)bag('qty',t.dataset.bq,t.value);else if(t.dataset.bz)bag('size',t.dataset.bz,t.value)});
 B.addEventListener('click',async e=>{const T=s=>e.target.closest(s);let b;if(b=T('[data-rm]'))bag('rm',b.dataset.rm);else if(b=T('[data-mv]')){if(!wish.includes(+b.dataset.id))heart(+b.dataset.id);bag('rm',b.dataset.mv)}else if(b=T('[data-pm]'))bag('pay','',b.dataset.pm);else if(b=T('[data-cr]'))bag('nocoupon','',b.dataset.cr);
-  else if(b=T('#ua')){busy(b,1);try{done(await add($('#uw').value));toast('Added to your bag')}catch{toast('Could not add it.')}bag('get')}});
+  else if(b=T('#ua')){busy(b,1);try{done(await add($('#uw').value));toast('Added to your bag')}catch(e){sorry(e);busy(b,0)}}});
 const coupon=async c=>{$('#oe').textContent='';const co=document.body.classList.contains('ww-co');const j=co?await post('ww_bag',{op:'coupon',val:c}):await bag('coupon','',c);if(!j)return;if(j.ok){$('#off').close();if(co){toast(j.msg);jQuery(document.body).trigger('update_checkout')}else if(!B.open)toast(c.toUpperCase()+' applied to your bag')}else $('#oe').textContent=j.msg};
 addEventListener('click',async e=>{const T=s=>e.target.closest&&e.target.closest(s);let b;if(b=T('[data-ca]'))coupon(b.dataset.ca);else if(b=T('#off [data-cr]')){offs(await post('ww_bag',{op:'nocoupon',val:b.dataset.cr}));$('#off').close();if(document.body.classList.contains('ww-co'))jQuery(document.body).trigger('update_checkout');else if(B.open)bag('get')}});
 /* offers: show what fits this bag, each time the panel opens */
@@ -54,18 +60,22 @@ B.addEventListener('close',()=>{if(cartPg)location.href=WW.shop});
 /* ---------- wishlist ---------- */
 let wish=[];try{wish=JSON.parse(localStorage.getItem('ww-wl')||'[]')}catch{}
 const marks=()=>$$('[data-h]').forEach(b=>b.setAttribute('aria-pressed',wish.includes(+b.dataset.h))),keep=()=>{try{localStorage.setItem('ww-wl',JSON.stringify(wish))}catch{}marks()};
-const heart=id=>{const h=wish.includes(id);wish=h?wish.filter(x=>x!==id):[id,...wish];keep();toast(h?'Removed from wishlist':'Saved to your wishlist');if(document.body.classList.contains('logged-in'))post('ww_wish',{ids:wish.join(','),save:1}).catch(()=>{});return !h};
-const wishGo=async()=>{open($('#wish'));$('#we').hidden=wish.length>0;try{const j=await post('ww_wish',{ids:wish.join(',')});wish=j.ids;keep();$('#wr').innerHTML=j.html;marks();$('#we').hidden=!!j.html}catch{}};
+const heart=id=>{const h=wish.includes(id);wish=h?wish.filter(x=>x!==id):[id,...wish];keep();if(!h){clearTimeout(wt);wt=setTimeout(()=>wishGet().catch(()=>{}),500)}toast(h?'Removed from wishlist':'Saved to your wishlist');if(document.body.classList.contains('logged-in'))post('ww_wish',{ids:wish.join(','),save:1}).catch(()=>{});return !h};
+/* The saved cards are kept on the device, so the list opens at once. Prices and stock are then checked quietly. */
+let wt,wh='';const wishDraw=h=>{if(h===wh&&$('#wr').childElementCount)return;wh=h;$('#wr').innerHTML=h;$$('#wr .lc').forEach(c=>{const b=$('[data-h]',c);if(b&&!wish.includes(+b.dataset.h))c.remove()});const n=wish.length-$$('#wr .lc').length;if(n>0&&!wishOk)$('#wr').insertAdjacentHTML('beforeend','<i class="skc"></i>'.repeat(Math.min(n,6)));marks();$('#we').hidden=wish.length>0};
+let wishOk=false;const wishGet=async()=>{const j=await post('ww_wish',{ids:wish.join(',')});wish=j.ids;keep();try{localStorage.setItem('ww-wh',j.html)}catch{}wishOk=true;wh='';wishDraw(j.html);wishOk=false;$('#we').hidden=!!j.html};
+const wishGo=async()=>{open($('#wish'));if(!$('#wr .lc')||$$('#wr .lc').length!==wish.length){let h='';try{h=localStorage.getItem('ww-wh')||''}catch{}wh='';wishDraw(h)}$('#we').hidden=wish.length>0;try{await wishGet()}catch{$$('#wr .skc').forEach(x=>x.remove())}};
+addEventListener('pageshow',e=>{if(!e.persisted)return;try{wish=JSON.parse(localStorage.getItem('ww-wl')||'[]')}catch{}marks();const c=stored('ww-bag');if(c)cnt(c.count)});
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-h]');if(!b)return;e.preventDefault();const on=heart(+b.dataset.h);if(!on&&b.closest('#wr')){b.closest('.lc').remove();$('#we').hidden=wish.length>0}});marks();
 /* ---------- quick add from a card ---------- */
 {const Q=$('#qk'),qb=$('#qb');let sel=0;addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-qa]');if(!b)return;const c=b.closest('.lc'),z=JSON.parse(c.dataset.z||'[]'),a=$('a',c);sel=0;
-  if(!z.length){busy(b,1);add(c.dataset.id).then(j=>{done(j);toast('Added to your bag')},()=>toast('Could not add it.')).finally(()=>busy(b,0));return}
+  if(!z.length){busy(b,1);add(c.dataset.id).then(j=>{done(j);toast('Added to your bag')},e=>sorry(e)).finally(()=>busy(b,0));return}
   const cols=[...new Set(z.map(x=>x[3]))];if(cols.length>1){location.href=a.href;return}
   $('#qk-t').innerHTML='<span class="fw">Choose</span> your size';qb.innerHTML='<div class="qi"><span></span><div><b></b><small></small><span class="pr"></span><a>See full details</a></div></div><div class="zq" role="group" aria-label="Size"></div><p class="qh"><span id="qt">Tap to choose</span></p><button type="button" class="go off" id="qg">Select a size</button><p class="qx">'+WW.exch.replace(/[<&]/g,'')+'</p>';
   const im=$('img',a).cloneNode();im.removeAttribute('sizes');im.sizes='78px';$('.qi>span',qb).replaceWith(im);$('.qi b',qb).textContent=$('.tx b',c).textContent;$('.qi small',qb).textContent=$('.tx small',c).textContent;$('.qi .pr',qb).innerHTML=$('.pr',c).innerHTML;$('.qi a',qb).href=a.href;
   z.forEach(x=>{const k=document.createElement('button');k.type='button';k.textContent=x[1];k.dataset.qz=x[0];k.disabled=!x[2];k.setAttribute('aria-pressed','false');$('.zq',qb).append(k)});$$('dialog[open]').forEach(d=>d.close());open(Q)});
  Q.addEventListener('click',async e=>{const k=e.target.closest('[data-qz]'),g=e.target.closest('#qg');if(k){sel=k.dataset.qz;$$('[data-qz]',Q).forEach(x=>x.setAttribute('aria-pressed',x===k));$('#qt').textContent='Size '+k.textContent;const q=$('#qg');q.classList.remove('off');q.textContent='Add to bag'}
-  else if(g){if(!sel){const z=$('.zq',Q);z.classList.remove('shk');void z.offsetWidth;z.classList.add('shk');return}busy(g,1);try{done(await add(sel));Q.close();bagGo()}catch{busy(g,0);toast('Could not add it. It may have just sold out.')}}})}
+  else if(g){if(!sel){const z=$('.zq',Q);z.classList.remove('shk');void z.offsetWidth;z.classList.add('shk');return}busy(g,1);try{done(await add(sel));Q.close();bagGo()}catch(e){busy(g,0);sorry(e)}}})}
 /* account: sign in or new */
 {const A=$('.aw1');if(A){const E=$$('form.ai',A);let tab=$('[data-at="1"]',A)?.getAttribute('aria-pressed')==='true'?1:0,mail=!!$('.woocommerce-error,.is-error');const O=[];
  const draw=()=>{$$('[data-at]',A).forEach(x=>x.setAttribute('aria-pressed',+x.dataset.at===tab));E.forEach((f,i)=>{f.removeAttribute('style');f.hidden=i!==tab||(!!O[i]&&!mail)});O.forEach((o,i)=>{if(o)o.hidden=i!==tab||mail})};
@@ -146,7 +156,11 @@ $$('[data-sure]').forEach(a=>a.addEventListener('click',e=>{if(a.dataset.ok)retu
   scrollTo(0,0)});
  const sv=()=>{try{sessionStorage.setItem('ww-ad',JSON.stringify(Object.keys(R).concat('billing_address_2').reduce((o,n)=>(o[n]=v(n),o),{})))}catch{}};F.addEventListener('input',sv);try{const o=JSON.parse(sessionStorage.getItem('ww-ad')||'{}');for(const n in o)if(f(n)&&!v(n)&&o[n])f(n).value=o[n]}catch{}
  {const t=f('billing_phone'),d=t.value.replace(/\D/g,'');if(d.length>10)t.value=d.slice(-10)}Object.keys(R).forEach(n=>f(n)&&v(n)&&chk(n,1));pin();$('#ks').open=innerWidth>=768;lab()}}
-if(cartPg)bagGo();if($('[data-openwish]'))wishGo();
+if(cartPg){if($('#lines,#empty',B)){fresh=Date.now();shown=''}bagGo()}if($('[data-openwish]'))wishGo();
+/* a filled bag is fetched in a quiet moment, so it opens at once */
+addEventListener('load',()=>setTimeout(()=>{if(cartPg||B.open||!+($('#count')?.textContent||0))return;if(!last())bag('get')},2500));
+/* photos in the rows further down start before they are reached */
+addEventListener('load',()=>setTimeout(()=>{if(navigator.connection&&navigator.connection.saveData)return;$$('.rail').forEach(r=>$$('.lc',r).slice(0,innerWidth<768?3:6).forEach(c=>{const i=$('img',c);if(i)i.loading='eager'}))},700));
 /* computer: Shop All panel */
 {const m=$('#mega'),t=$('.mgt'),b=$('#mgb'),n=$('.nav');if(m&&t){let h;const set=v=>{clearTimeout(h);m.inert=!v;n.classList.toggle('mo',v);b.setAttribute('aria-expanded',v)};
   const late=v=>{clearTimeout(h);h=setTimeout(()=>set(v),v?90:220)};if(matchMedia('(hover:hover)').matches)for(const x of[t,m]){x.addEventListener('mouseenter',()=>late(true));x.addEventListener('mouseleave',()=>late(false))}
@@ -176,7 +190,7 @@ new IntersectionObserver(e=>{const w=on;on=e[e.length-1].isIntersecting;if(on)m[
 {const I=$('#q'),D=$('#find'),T=(I?.dataset.try||'').split('|').filter(Boolean),base=I?.placeholder;if(T.length&&!calm){let t=0;const stop=()=>{clearTimeout(t);I.placeholder=base},go=()=>{let w=0,n=0,d=1;const f=()=>{if(!D.open){stop();return}if(!I.value){n+=d;I.placeholder='Try “'+T[w].slice(0,n)+(d>0&&n<T[w].length?'':'”')}t=setTimeout(f,n>=T[w].length&&d>0?(d=-1,1600):n<=0?(d=1,w=(w+1)%T.length,300):d>0?75:30)};t=setTimeout(f,900)};new MutationObserver(()=>D.open?go():stop()).observe(D,{attributes:true,attributeFilter:['open']})}}
 /* ---------- homepage: look closer ---------- */
 {const S=$('#touch');if(S){const F=$$('figure',S),B=$$('[data-cz]',S),L=$('.gl',S),W=$('.gw',S);let k=0;
- const to=n=>{k=n;F.forEach((f,i)=>{f.classList.toggle('on',i===n);f.inert=i!==n});B.forEach((b,i)=>b.setAttribute('aria-pressed',i===n));L.classList.remove('on');const m=$('img',F[n]);m.loading='eager'};
+ const to=n=>{k=n;F.forEach((f,i)=>f.classList.toggle('on',i===n));$$('.tcp',S).forEach((c,i)=>c.hidden=i!==n);B.forEach((b,i)=>b.setAttribute('aria-pressed',i===n));L.classList.remove('on');const m=$('img',F[n]);m.loading='eager'};
  S.addEventListener('click',e=>{const b=e.target.closest('[data-cz]');if(b)to(+b.dataset.cz)});
  const mv=e=>{if(e.target.closest('a')){L.classList.remove('on');return}const r=W.getBoundingClientRect(),m=$('img',F[k]),x=e.clientX-r.left,y=e.clientY-r.top,s=Math.max(r.width/(m.naturalWidth||1),r.height/(m.naturalHeight||1)),w=m.naturalWidth*s,h=m.naturalHeight*s,z=1.9,R=L.offsetWidth/2;if(!m.naturalWidth)return;L.style.backgroundImage='url("'+(m.currentSrc||m.src)+'")';L.style.backgroundSize=w*z+'px '+h*z+'px';L.style.backgroundPosition=(R-(x+(w-r.width)/2)*z)+'px '+(R-(y+(h-r.height)/2)*z)+'px';L.style.transform='translate('+(x-R)+'px,'+(y-R-(e.pointerType==='touch'?70:0))+'px)';L.classList.add('on');W.classList.add('used')};
  W.addEventListener('pointermove',mv);W.addEventListener('pointerdown',mv);['pointerleave','pointercancel','pointerup'].forEach(n=>W.addEventListener(n,e=>{if(n!=='pointerup'||e.pointerType==='touch')L.classList.remove('on')}))}}
@@ -203,7 +217,7 @@ $$('.cl button').forEach(b=>b.onclick=()=>{P.colour=b.dataset.c;if($('#fm'))$('#
  if(c&&c!==P.colour){const b=$$('.cl button').find(b=>sl(b.dataset.c)===c);if(b)b.click()}
  if(z){const f={small:'s',medium:'m',large:'l','extra-large':'xl'},b=szs.find(b=>!b.hidden&&!b.disabled&&[z,f[z]].includes(sl(b.textContent)));if(b&&P.sizes.find(x=>x.id==b.dataset.v)?.in)b.click()}}
 const need=()=>{if(!P.sizes.length)return P.id;if(cur)return cur.id;fit.textContent='Please choose a size.';const s=$('#szp');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake');s.scrollIntoView({block:'center',behavior:calm?'auto':'smooth'});return 0};
-const run=async(b,ids,go)=>{if(ids.includes(0)||b.getAttribute('aria-busy'))return;b.setAttribute('aria-busy','true');try{let j;if(go){await pay(ids[0],async()=>{done(await add(ids[0]));location.href=WW.checkout});b.removeAttribute('aria-busy');return}for(const i of ids)j=await add(i);done(j);bagGo()}catch{toast('Could not add it. It may have just sold out.')}b.removeAttribute('aria-busy')};
+const run=async(b,ids,go)=>{if(ids.includes(0)||b.getAttribute('aria-busy'))return;b.setAttribute('aria-busy','true');try{let j;if(go){await pay(ids[0],async()=>{done(await add(ids[0]));location.href=WW.checkout});b.removeAttribute('aria-busy');return}for(const i of ids)j=await add(i);done(j);bagGo()}catch(e){sorry(e)}b.removeAttribute('aria-busy')};
 $$('[data-add]').forEach(b=>b.onclick=()=>run(b,[need()]));$$('[data-buy]').forEach(b=>b.onclick=()=>run(b,[need()],true));
 {let w=0;const B=$('#both');$$('.ws button').forEach(b=>b.onclick=()=>{w=+b.dataset.w;$$('.ws button').forEach(x=>x.setAttribute('aria-pressed',x===b))});if(B)B.onclick=()=>{if(!w){toast('Choose a waist size first');return}run(B,[need(),w])}}
 /* floating buttons once the page buttons have gone past */
