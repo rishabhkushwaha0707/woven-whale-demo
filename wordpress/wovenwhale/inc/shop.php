@@ -61,6 +61,12 @@ function ww_list_page() {
 }
 function ww_is_list() { return is_shop() || is_product_taxonomy() || ( is_search() && 'product' === get_query_var( 'post_type' ) ) || null !== ww_list_page(); }
 
+/* The contact page of the old design leads to the new one. */
+add_action( 'template_redirect', function () {
+	$u = trim( (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ); // phpcs:ignore
+	if ( in_array( $u, array( 'contact', 'elements/contact' ), true ) && get_page_by_path( 'contact-us' ) ) { wp_safe_redirect( home_url( '/contact-us/' ), 301 ); exit; }
+}, 0 );
+
 /* Trousers left the range: their old pages lead to the shop. For good, once no trouser product is on sale any more. */
 add_action( 'template_redirect', function () {
 	if ( ww_v( 'shop', 'list', 'tro' ) || ! ( is_page( 'linen-pants' ) || is_product_category( array( 'trousers', 'linen-pants' ) ) ) ) return;
