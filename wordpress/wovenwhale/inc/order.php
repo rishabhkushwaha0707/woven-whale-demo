@@ -60,7 +60,7 @@ function ww_order_screen() {
 		$auto = ! empty( $_POST['ww_auto'] ); $s = array(); foreach ( array_unique( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['ww_ids'] ) ) ) ) ) as $i ) if ( isset( $x[ $i ] ) ) $s[] = $x[ $i ]['slug'];
 		if ( ! $auto && ! $s ) echo '<div class="notice notice-error"><p>Not saved: a page needs at least one product.</p></div>';
 		else { if ( $auto ) unset( $o[ $key ] ); else { $n = sanitize_key( $_POST['ww_new'] ?? 'last' ); $o[ $key ] = array( 's' => $s, 'x' => array_values( array_diff( array_column( $x, 'slug' ), $s ) ), 'new' => in_array( $n, array( 'first', 'last', 'no' ), true ) ? $n : 'last' ); }
-			update_option( 'ww_order', $o ); ww_fresh(); echo '<div class="notice notice-success"><p>' . ( $auto ? 'This page is automatic again.' : 'Saved.' ) . ' <a href="' . esc_url( home_url( $P[ $key ][2] ) ) . '" target="_blank">See the page</a></p></div>'; }
+			update_option( 'ww_order', $o ); do_action( 'litespeed_purge_all' ); /* the products did not change, so their list stays */ echo '<div class="notice notice-success"><p>' . ( $auto ? 'This page is automatic again.' : 'Saved.' ) . ' <a href="' . esc_url( home_url( $P[ $key ][2] ) ) . '" target="_blank">See the page</a></p></div>'; }
 	}
 	$h = ww_by_hand( $key );
 	if ( $home ) { $on = array(); foreach ( ww_row_shown( substr( $key, 2 ) ) as $p ) $on[ $p['id'] ] = $p; } else $on = ww_page_items( $key, $P[ $key ][1] );
