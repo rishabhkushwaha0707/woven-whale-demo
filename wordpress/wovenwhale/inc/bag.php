@@ -56,7 +56,12 @@ add_action( 'woocommerce_cart_calculate_fees', function ( $cart ) {
 	$cart->add_fee( 'Cash on delivery fee', WW_COD_FEE, false );
 }, 9999 );
 /* Whole rupees everywhere, so a coupon never leaves paise on the bill. */
-add_filter( 'wc_get_price_decimals', fn() => 0, 99 );
+/** Whole rupees only for shoppers. wp-admin, apps (Fastrr, Shiprocket, Engage 360) and background jobs keep the store's own setting, so order totals and refunds stay exact to the paisa. */
+add_filter( 'wc_get_price_decimals', function ( $d ) {
+	if ( ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || str_contains( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), '/' . rest_get_url_prefix() . '/' ) || isset( $_GET['rest_route'] ) || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) return $d; // phpcs:ignore
+	if ( is_admin() && ( ! wp_doing_ajax() || str_contains( (string) ( $_SERVER['HTTP_REFERER'] ?? '' ), '/wp-admin/' ) ) ) return $d;
+	return 0;
+}, 99 );
 /* When delivery is free, do not also offer the paid one. */
 add_filter( 'woocommerce_package_rates', function ( $r ) {
 	$f = array_filter( $r, fn( $x ) => 'free_shipping' === $x->get_method_id() );
