@@ -28,7 +28,7 @@ function ww_index() {
 		if ( ! in_array( $p->get_catalog_visibility(), array( 'visible', 'catalog', 'search' ), true ) ) continue;
 		list( $n, $m, $o ) = ww_prices( $p );
 		if ( $n <= 0 ) continue;
-		list( $cat, $kind, $col, $short, $sub ) = ww_tags( $p );
+		list( $cat, $kind, $col, $short, $sub ) = ww_tags( $p ); if ( 'trouser' === $kind && ! ww_v( 'shop', 'list', 'tro' ) ) continue;
 		$g = $p->get_gallery_image_ids(); $d = $p->get_date_created();
 		$x[ $p->get_id() ] = array(
 			'id' => $p->get_id(), 'slug' => $p->get_slug(), 'n' => $p->get_name(), 'u' => $p->get_permalink(), 'p' => $n, 'm' => $m, 'o' => $o, 'in' => ww_can( $p ),
@@ -58,6 +58,12 @@ function ww_list_page() {
 }
 function ww_is_list() { return is_shop() || is_product_taxonomy() || ( is_search() && 'product' === get_query_var( 'post_type' ) ) || null !== ww_list_page(); }
 
+/* Trousers left the range: their old pages lead to the shop. For good, once no trouser product is on sale any more. */
+add_action( 'template_redirect', function () {
+	if ( ww_v( 'shop', 'list', 'tro' ) || ! ( is_page( 'linen-pants' ) || is_product_category( array( 'trousers', 'linen-pants' ) ) ) ) return;
+	$l = false; foreach ( wc_get_products( array( 'limit' => -1, 'status' => 'publish' ) ) as $p ) if ( 'trouser' === ww_tags( $p )[1] ) { $l = true; break; }
+	wp_safe_redirect( ww_url( 'men' ), $l ? 302 : 301 ); exit;
+} );
 add_filter( 'template_include', function ( $t ) {
 	if ( is_front_page() ) return WW_DIR . '/front-page.php';
 	if ( ww_is_list() ) return WW_DIR . '/listing.php';

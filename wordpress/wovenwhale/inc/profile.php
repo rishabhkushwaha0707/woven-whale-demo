@@ -73,4 +73,4 @@ add_action( 'woocommerce_save_account_details', function ( $id ) {
 function ww_av_drop( $v ) { if ( str_starts_with( (string) $v, 'u:' ) ) wp_delete_file( ww_av_dir()[0] . '/' . basename( substr( $v, 2 ) ) ); }
 add_action( 'delete_user', fn( $id ) => ww_av_drop( get_user_meta( $id, '_ww_av', true ) ) );
 /** Optional lists: field => [label, choices]. */
-function ww_profile_lists() { return array( 'ww_size' => array( 'Usual shirt size', array( 'S', 'M', 'L', 'XL', 'XXL', '3XL' ) ), 'ww_waist' => array( 'Trouser waist', array( '28', '30', '32', '34', '36', '38', '40', '42' ) ), 'ww_fit' => array( 'Fit you like', array( 'Slim', 'Regular', 'Relaxed' ) ) ); }
+function ww_profile_lists() { return array( 'ww_size' => array( 'Usual shirt size', array( 'S', 'M', 'L', 'XL', 'XXL', '3XL' ) ), 'ww_fit' => array( 'Fit you like', array( 'Slim', 'Regular', 'Relaxed' ) ) ); }

@@ -58,7 +58,7 @@ function ww_store( $tab, $in ) {
 	update_option( 'ww_set', array_filter( $o ) ); ww_fresh(); return $o;
 }
 function ww_fresh() { $GLOBALS['ww_set_new'] = 1; ww_s( 'contact', 'c' ); WC_Cache_Helper::get_transient_version( 'product', true ); do_action( 'litespeed_purge_all' ); }
-function ww_home_order() { $o = (array) get_option( 'ww_set', array() ); $all = array_keys( ww_schema()['home'][2] ); $r = array_values( array_intersect( $o['home']['_order'] ?? array(), $all ) ); return array( array_merge( $r, array_diff( $all, $r ) ), $o['home']['_off'] ?? array( 'own1', 'own2' ) ); }
+function ww_home_order() { $o = (array) get_option( 'ww_set', array() ); $all = array_keys( ww_schema()['home'][2] ); $r = array_values( array_intersect( $o['home']['_order'] ?? array(), $all ) ); return array( array_merge( $r, array_diff( $all, $r ) ), $o['home']['_off'] ?? array( 'touch', 'quote', 'own1', 'own2' ) ); }
 /** A craft with no page gets one. */
 function ww_craft_pages() {
 	$o = (array) get_option( 'ww_set', array() ); $made = array(); if ( empty( $o['shop']['cats']['rows'] ) ) return $made;
