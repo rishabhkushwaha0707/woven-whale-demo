@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.8.3' );
+define( 'WW_VER', '0.9.0' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -20,9 +20,15 @@ if ( ! class_exists( 'WooCommerce' ) ) {
 
 /** The store strips "?ver=" from file addresses and browsers keep files for 30 days. So the version is part of the path. */
 function ww_asset( $f ) { $v = '/assets/v' . WW_VER . "/$f"; return WW_URI . ( is_file( WW_DIR . $v ) ? $v : "/assets/$f" ); }
+function ww_kind() {
+	if ( is_front_page() ) return 'home'; if ( is_product() ) return 'product'; if ( is_cart() || is_checkout() || is_account_page() || is_page( 'wishlist' ) ) return 'shop2';
+	return is_shop() || is_product_taxonomy() || is_search() || ww_is_list() ? 'list' : 'pages';
+}
 add_action( 'wp_enqueue_scripts', function () {
-	wp_enqueue_style( 'ww-fonts', ww_fonts_url(), array(), null );
-	wp_enqueue_style( 'ww', ww_asset( 'ww.css' ), array(), filemtime( WW_DIR . '/assets/ww.css' ) );
+	if ( ww_fonts_url() ) wp_enqueue_style( 'ww-fonts', ww_fonts_url(), array(), null );
+	/* The packed theme has the styles in two small files: one for every page, one for this kind of page. */
+	if ( is_file( WW_DIR . '/assets/v' . WW_VER . '/ww-core.css' ) ) { wp_enqueue_style( 'ww', ww_asset( 'ww-core.css' ), array(), WW_VER ); wp_enqueue_style( 'ww-page', ww_asset( 'ww-' . ww_kind() . '.css' ), array( 'ww' ), WW_VER ); }
+	else wp_enqueue_style( 'ww', ww_asset( 'ww.css' ), array(), filemtime( WW_DIR . '/assets/ww.css' ) );
 	wp_enqueue_script( 'ww', ww_js_url(), array( 'jquery' ), filemtime( WW_DIR . '/assets/ww.js' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
 	wp_localize_script( 'ww', 'WW', array( 'ajax' => WC_AJAX::get_endpoint( '%%endpoint%%' ), 'cart' => wc_get_cart_url(), 'shop' => home_url( '/men/' ), 'checkout' => wc_get_checkout_url(), 'exch' => ww_tok( ww_v( 'rules', 'bag', 'line' ) ), 'fr' => ww_fastrr() ? ( wp_scripts()->registered['fastrr-checkout']->src ?? '' ) : '' ) );
 	wp_enqueue_script( 'wc-cart-fragments' );
@@ -141,6 +147,7 @@ require WW_DIR . '/inc/account.php';
 require WW_DIR . '/inc/profile.php';
 require WW_DIR . '/inc/orders.php';
 require WW_DIR . '/inc/help.php';
+require WW_DIR . '/inc/instagram.php';
 if ( is_admin() ) { require WW_DIR . '/inc/setup.php'; require WW_DIR . '/inc/admin.php'; }
 require WW_DIR . '/inc/settings-admin.php';
 require WW_DIR . '/inc/seo.php';
@@ -191,6 +198,50 @@ add_action( 'wp_print_footer_scripts', 'ww_drop_unused', 1 );
 /* Small style patches saved in "Custom CSS & JS" were written for the old theme. */
 add_filter( 'option_custom-css-js-tree', fn( $v ) => is_admin() ? $v : array() );
 
+/* LiteSpeed must not rewrite this theme's styles or photos. Its "critical CSS" was made from the old theme, and "remove unused CSS" would take away the
+   styles of menus, the bag and pop-ups. The theme already sends small files and lazy photos. Page caching and script delay stay as they are set in LiteSpeed. */
+add_action( 'init', function () {
+	if ( is_admin() ) return;
+	foreach ( array( 'optm-ucss', 'optm-css_async', 'optm-css_async_inline', 'optm-ccss_per_url', 'optm-css_comb', 'optm-css_comb_ext_inl', 'optm-css_min', 'media-lazy', 'media-placeholder_resp', 'media-placeholder_resp_async', 'media-lqip' ) as $k ) {
+		do_action( 'litespeed_conf_force', $k, false );
+		if ( class_exists( '\LiteSpeed\Conf' ) && is_callable( array( '\LiteSpeed\Conf', 'cls' ) ) ) { $c = \LiteSpeed\Conf::cls(); if ( method_exists( $c, 'force_option' ) ) $c->force_option( $k, false ); }
+	}
+}, 0 );
+/* Emoji pictures: every phone and computer shows emoji without this script. */
+remove_action( 'wp_head', 'print_emoji_detection_script', 7 ); remove_action( 'wp_print_styles', 'print_emoji_styles' ); remove_action( 'wp_enqueue_scripts', 'wp_enqueue_emoji_styles' );
+add_action( 'after_setup_theme', function () { add_image_size( 'ww_card', 480 ); } );
+/* The browser is told about the biggest photo of the page before anything else. */
+add_action( 'wp_head', function () {
+	$one = function ( $u, $m = '', $set = '', $sz = '' ) { if ( $u ) echo '<link rel="preload" as="image" fetchpriority="high" href="' . esc_url( $u ) . '"' . ( $m ? ' media="' . esc_attr( $m ) . '"' : '' ) . ( $set ? ' imagesrcset="' . esc_attr( $set ) . '" imagesizes="' . esc_attr( $sz ) . '"' : '' ) . ">\n"; };
+	if ( is_front_page() && $b = ww_v( 'home', 'banners', 'rows' )[0] ?? null ) { $m = str_starts_with( $b['img'], 'a:' ) ? ww_im( $b['img'] . '_m' ) : null; if ( $m ) $one( $m[0], '(max-width:767px)' ); $one( ww_im( $b['img'] )[0] ?? '', $m ? '(min-width:768px)' : '' ); }
+	elseif ( is_product() && $i = get_post_thumbnail_id( get_queried_object_id() ) ) $one( wp_get_attachment_image_url( $i, 'woocommerce_single' ), '', (string) wp_get_attachment_image_srcset( $i, 'woocommerce_single' ), '(min-width:1100px) 640px, (min-width:768px) 50vw, 100vw' );
+	elseif ( is_page() && preg_match_all( '#(?:%IMG%|/wovenwhale/assets/img)/(zs_loom_m|zs_loom|h_two|zp_\w+?)\.webp#', get_post_field( 'post_content', get_queried_object_id() ), $m ) ) { $i = array_slice( array_unique( $m[1] ), 0, 2 ); $x = WW_URI . '/assets/img/'; if ( 'zs_loom_m' === $i[0] ) { $one( $x . 'zs_loom_m.webp', '(max-width:767px)', "{$x}zs_loom_m-s.webp 560w, {$x}zs_loom_m.webp 768w", '95vw' ); $one( $x . 'zs_loom.webp', '(min-width:768px)' ); } else $one( "$x{$i[0]}.webp", '', "$x{$i[0]}-s.webp 560w, $x{$i[0]}.webp 1000w", '(min-width:768px) 45vw, 92vw' ); }
+}, 2 );
+/* Photos on the written pages: right size, small copy for phones, and only loaded when they come near. */
+add_filter( 'the_content', function ( $h ) {
+	if ( ! is_page() ) return $h; $n = 0;
+	return preg_replace_callback( '#<img([^>]*?)src="([^"]*/wovenwhale/assets/img/)([\w-]+)\.webp"([^>]*)>#', function ( $m ) use ( &$n ) {
+		static $c = array(); $f = WW_DIR . "/assets/img/{$m[3]}"; $z = $c[ $m[3] ] ??= @getimagesize( "$f.webp" ); if ( ! $z || str_contains( $m[0], 'srcset' ) ) return $m[0];
+		$sm = 'c_' === substr( $m[3], 0, 2 ); $first = 0 === $n++; $a = preg_replace( '/\s(loading|decoding|width|height|fetchpriority)="[^"]*"/', '', $m[1] . $m[4] );
+		$s = is_file( "$f-s.webp" ) ? ' srcset="' . "{$m[2]}{$m[3]}-s.webp 560w, {$m[2]}{$m[3]}.webp {$z[0]}w" . '" sizes="' . ( 'zs_loom' === $m[3] ? '100vw' : ( $first && $sm ? '(min-width:768px) 46vw, 58vw' : ( $sm ? '(min-width:768px) 220px, 36vw' : '(min-width:768px) 45vw, 95vw' ) ) ) . '"' : '';
+		return '<img' . rtrim( $a, ' /' ) . ' src="' . "{$m[2]}{$m[3]}.webp" . '"' . $s . " width=\"{$z[0]}\" height=\"{$z[1]}\" decoding=\"async\"" . ( $first ? ' loading="eager" fetchpriority="high" data-no-lazy="1"' : ' loading="lazy"' ) . '>';
+	}, $h );
+}, 30 );
+/* The two fonts are part of the theme: no call to Google, and the text does not jump. */
+add_action( 'wp_head', function () { if ( ! ww_fonts_url() ) foreach ( array( 'outfit', 'iserif-i' ) as $n ) echo '<link rel="preload" as="font" type="font/woff2" crossorigin href="' . esc_url( WW_URI . "/assets/fonts/$n.woff2" ) . "\">\n"; }, 1 );
+/* jQuery does not hold back the page either. Small plugin codes that call it before it is there are remembered and run right after it has loaded. */
+function ww_jq_later() { return did_action( 'template_redirect' ) && ! is_admin() && ! is_checkout() && ! is_cart() && ! is_account_page() && ! is_customize_preview() && ! wp_scripts()->get_data( 'jquery-core', 'after' ); }
+add_action( 'wp_head', function () { if ( ww_jq_later() ) echo '<script data-no-optimize="1" data-no-defer="1">!function(w){if(w.jQuery)return;var q=[];function s(e){var p=new Proxy({},{get:function(_,k){if(typeof k==="symbol"||k==="then")return;return function(){e.m.push([k,arguments]);return p}}});return p}var j=function(){var e={a:arguments,m:[]};q.push(e);return s(e)};j=new Proxy(j,{get:function(t,k){if(typeof k==="symbol")return t[k];if(k==="fn")return{};return function(){q.push({k:k,a:arguments,m:[]})}}});w.jQuery=j;w.addEventListener("DOMContentLoaded",function(){if(w.jQuery===j)return;q.forEach(function(e){try{var r=e.k?w.jQuery[e.k].apply(w.jQuery,e.a):w.jQuery.apply(w,e.a);e.m.forEach(function(c){r=r[c[0]].apply(r,c[1])})}catch(x){console.error(x)}});q=[]})}(window)</script>' . "\n"; }, 0 );
+add_filter( 'script_loader_tag', fn( $t, $h ) => 'jquery-core' === $h && ww_jq_later() && ! preg_match( '/<script[^>]*\s(defer|async)\b/', $t ) ? preg_replace( '/<script(?=[^>]*\ssrc=)/', '<script defer', $t ) : $t, 97, 2 );
+/* Measuring scripts wait until the page is drawn. They still run, in the same order. */
+const WW_LATER = '#/(facebook-for-woocommerce|sourcebuster|order-attribution|jquery-migrate|wp-consent-api|meta-capi-param-builder-clientjs|click-to-chat-for-whatsapp)#';
+add_filter( 'script_loader_tag', function ( $t, $h, $src ) {
+	if ( is_admin() || ! did_action( 'template_redirect' ) || is_checkout() || ! preg_match( WW_LATER, $src ) || preg_match( '/<script[^>]*\s(defer|async)\b/', $t ) || wp_scripts()->get_data( $h, 'after' ) ) return $t;
+	return preg_replace( '/<script(?=[^>]*\ssrc=)/', '<script defer', $t );
+}, 98, 3 );
+/* The WhatsApp button's own styles do not hold back the page. WordPress block styles are only for written pages. */
+add_filter( 'style_loader_tag', fn( $t, $h, $u ) => ! is_admin() && str_contains( $u, 'click-to-chat-for-whatsapp' ) ? str_replace( array( "media='all'", 'media="all"' ), 'media="print" onload="this.media=\'all\'"', $t ) : $t, 98, 3 );
+add_action( 'wp_enqueue_scripts', function () { if ( in_array( ww_kind(), array( 'home', 'list', 'product' ), true ) ) foreach ( array( 'wp-block-library', 'classic-theme-styles', 'global-styles' ) as $h ) wp_dequeue_style( $h ); }, 100 );
 /* Cache plugins delay scripts and photos. The shop's own script, and the first photo on each page, must not wait. */
 const WW_NOW = array( 'data-no-optimize' => '1', 'data-no-defer' => '1' );
 add_filter( 'script_loader_tag', fn( $t, $h ) => in_array( $h, array( 'ww', 'ww-bar', 'jquery-core' ), true ) ? preg_replace( '/<script(?=[^>]*\ssrc=)/', '<script data-no-optimize="1" data-no-defer="1"', $t ) : $t, 99, 2 );
