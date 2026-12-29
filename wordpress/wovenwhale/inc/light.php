@@ -19,7 +19,7 @@ add_filter( 'wp_calculate_image_srcset', function ( $s, $z, $u, $m, $id ) { if (
 /* ---------- making them ---------- */
 function ww_light_make( $id ) {
 	$file = (string) get_attached_file( $id ); $meta = wp_get_attachment_metadata( $id ); if ( ! is_file( $file ) || empty( $meta['sizes'] ) ) return false;
-	$dir = dirname( $file ) . '/'; $done = array(); $old = get_post_meta( $id, '_ww_light', true ); if ( is_array( $old ) ) foreach ( $old['f'] ?? array() as $o ) wp_delete_file( $dir . wp_basename( $o ) ); $was = 0; $now = 0;
+	$dir = dirname( $file ) . '/'; $done = $drop = array(); $old = get_post_meta( $id, '_ww_light', true ); if ( is_array( $old ) ) foreach ( $old['f'] ?? array() as $o ) wp_delete_file( $dir . wp_basename( $o ) ); $was = 0; $now = 0;
 	$q = fn() => WW_LIGHT_Q; add_filter( 'wp_editor_set_quality', $q, 99 );
 	/* The original is opened once: biggest copy first, each smaller one from the one before. Cropped copies are made from a fresh one. */
 	$z0 = array( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ) ); $L = array(); $C = array();
@@ -30,10 +30,10 @@ function ww_light_make( $id ) {
 		$to = preg_replace( '/\.(\w+)$/', '-$1', $n ) . '.light.webp'; $z = $e->get_size();
 		if ( ( $z['width'] !== (int) $s['width'] || $z['height'] !== (int) $s['height'] ) && is_wp_error( $e->resize( $s['width'], $s['height'], $crop ) ) ) { $e = null; continue; }
 		$r = $e->save( $dir . $to, 'image/webp' ); if ( is_wp_error( $r ) || ! is_file( $r['path'] ) ) { $e = null; continue; }
-		$a = filesize( $dir . $n ); $b = filesize( $r['path'] ); if ( $b > $a * .8 || abs( (int) $r['width'] - (int) $s['width'] ) > 1 ) { wp_delete_file( $r['path'] ); continue; }
+		$a = filesize( $dir . $n ); $b = filesize( $r['path'] ); if ( $b > $a * .8 || abs( (int) $r['width'] - (int) $s['width'] ) > 1 ) { $drop[] = $r['path']; continue; }
 		$done[ $n ] = wp_basename( $r['path'] ); $was += $a; $now += $b;
 	}
-	unset( $e );
+	unset( $e ); array_map( 'wp_delete_file', $drop );
 	remove_filter( 'wp_editor_set_quality', $q, 99 ); update_post_meta( $id, '_ww_light', array( 'v' => WW_LIGHT_V, 'f' => $done, 'was' => $was, 'now' => $now, 'm' => filemtime( $file ) ) ); return true;
 }
 function ww_light_todo() {
