@@ -743,6 +743,7 @@ a.line,a.go,.mu,.eb,#rt,.look a{text-decoration:none}
 .b.first.first .szp .sz button{height:44px;border-radius:12px;font-size:15px;flex-direction:row;gap:6px;transform:none}.b.first.first .szp .sz button[data-n]:after{font-size:12.5px}
 .b.first.first #fm{margin-top:7px;font-size:13px}.b.first.first .bi{margin-top:14px}.b.first.first .bi button{height:48px;font-size:15px}.b.first .upi.upi.upi{height:19px!important;width:47px!important}
 @media(min-width:768px){.b.first.first h1#nm{font-size:27px}.b.first.first .price strong{font-size:22px}.b.first.first h1 .fw{font-size:1.1em}}
+@media(min-width:768px){.wrap.wrap.wrap{grid-template-rows:repeat(5,auto) minmax(auto,1fr)}}
 .pill.share.share,.pill.hb0.hb0{top:12px;bottom:auto;left:auto;right:12px;width:40px;height:40px;padding:0;border-radius:50%;justify-content:center;background:#fffffff0}#shp#shp#shp{top:60px;right:12px;width:40px}.pill.hb0 svg,.pill.share svg{width:19px;height:19px}
 #simb#simb{left:auto;right:12px;bottom:12px;height:34px;padding:0 13px;font-size:13px}
 #dots#dots{left:14px;right:128px;bottom:12px;height:34px;justify-content:flex-start;gap:4px}#dots#dots button{flex:0 1 26px;min-width:0;width:auto;height:34px;padding:0;gap:0}#dots#dots i{width:100%}
