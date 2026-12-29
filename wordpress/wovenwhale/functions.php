@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.1' );
+define( 'WW_VER', '0.9.2' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -259,6 +259,14 @@ add_filter( 'wp_get_attachment_image_attributes', function ( $a ) {
 	if ( 'eager' === ( $a['loading'] ?? '' ) ) { $a['data-no-lazy'] = '1'; $a['class'] = trim( ( $a['class'] ?? '' ) . ' skip-lazy' ); }
 	return $a;
 }, 99 );
+/* The theme decides which photo loads first. An older speed add-on marks the first photo it meets, which here is a hidden menu picture. */
+add_filter( 'wp_get_attachment_image_attributes', function ( $a ) { $GLOBALS['ww_ld'] = array( $a['loading'] ?? null, $a['fetchpriority'] ?? null ); return $a; }, -PHP_INT_MAX );
+add_filter( 'wp_get_attachment_image_attributes', function ( $a ) {
+	if ( is_admin() || empty( $GLOBALS['ww_ld'] ) ) return $a;
+	foreach ( array( 'loading', 'fetchpriority' ) as $i => $k ) if ( null === $GLOBALS['ww_ld'][ $i ] ) unset( $a[ $k ] ); else $a[ $k ] = $GLOBALS['ww_ld'][ $i ];
+	if ( 'lazy' === ( $a['loading'] ?? '' ) ) unset( $a['data-no-lazy'] );
+	return $a;
+}, PHP_INT_MAX );
 /* After this theme is updated, clear LiteSpeed's saved pages so visitors get the new version at once. */
 add_action( 'upgrader_process_complete', function ( $u, $d ) { if ( 'theme' === ( $d['type'] ?? '' ) ) do_action( 'litespeed_purge_all' ); }, 10, 2 );
 
