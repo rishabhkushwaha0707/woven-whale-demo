@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.13' );
+define( 'WW_VER', '0.9.14' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -265,7 +265,7 @@ add_action( 'wp_enqueue_scripts', function () { if ( in_array( ww_kind(), array(
 /* Cache plugins delay scripts and photos. The shop's own script, and the first photo on each page, must not wait. */
 const WW_NOW = array( 'data-no-optimize' => '1', 'data-no-defer' => '1' );
 add_filter( 'script_loader_tag', fn( $t, $h ) => in_array( $h, array( 'ww', 'ww-bar', 'jquery-core' ), true ) ? preg_replace( '/<script(?=[^>]*\ssrc=)/', '<script data-no-optimize="1" data-no-defer="1"', $t ) : $t, 99, 2 );
-add_filter( 'wp_inline_script_attributes', fn( $a ) => str_starts_with( (string) ( $a['id'] ?? '' ), 'ww-js' ) ? $a + WW_NOW : $a );
+add_filter( 'wp_inline_script_attributes', fn( $a ) => preg_match( '/^ww(-bar)?-js/', (string) ( $a['id'] ?? '' ) ) ? $a + WW_NOW : $a );
 add_filter( 'wp_get_attachment_image_attributes', function ( $a ) {
 	if ( 'eager' === ( $a['loading'] ?? '' ) ) { $a['data-no-lazy'] = '1'; $a['class'] = trim( ( $a['class'] ?? '' ) . ' skip-lazy' ); }
 	return $a;

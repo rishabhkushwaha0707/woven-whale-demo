@@ -21,14 +21,19 @@ function ww_light_make( $id ) {
 	$file = (string) get_attached_file( $id ); $meta = wp_get_attachment_metadata( $id ); if ( ! is_file( $file ) || empty( $meta['sizes'] ) ) return false;
 	$dir = dirname( $file ) . '/'; $done = array(); $was = 0; $now = 0;
 	$q = fn() => WW_LIGHT_Q; add_filter( 'wp_editor_set_quality', $q, 99 );
-	foreach ( $meta['sizes'] as $s ) {
-		$n = $s['file']; if ( isset( $done[ $n ] ) || $s['width'] < 280 || $s['width'] > 1300 || ! is_file( $dir . $n ) ) continue;
-		$to = preg_replace( '/\.(\w+)$/', '-$1', $n ) . '.light.webp'; $e = wp_get_image_editor( $file ); if ( is_wp_error( $e ) ) break;
-		$z = $e->get_size(); $crop = abs( $z['width'] / $z['height'] - $s['width'] / $s['height'] ) > .01; $e->set_quality( WW_LIGHT_Q );
-		if ( is_wp_error( $e->resize( $s['width'], $s['height'], $crop ) ) ) continue; $r = $e->save( $dir . $to, 'image/webp' ); unset( $e ); if ( is_wp_error( $r ) || ! is_file( $r['path'] ) ) continue;
-		$a = filesize( $dir . $n ); $b = filesize( $r['path'] ); if ( $b > $a * .9 || (int) $r['width'] !== (int) $s['width'] ) { wp_delete_file( $r['path'] ); continue; }
+	/* The original is opened once: biggest copy first, each smaller one from the one before. Cropped copies are made from a fresh one. */
+	$z0 = array( (int) ( $meta['width'] ?? 0 ), (int) ( $meta['height'] ?? 0 ) ); $L = array(); $C = array();
+	foreach ( $meta['sizes'] as $s ) { $n = $s['file']; if ( isset( $L[ $n ] ) || isset( $C[ $n ] ) || $s['width'] < 280 || $s['width'] > 1300 || ! is_file( $dir . $n ) ) continue; if ( $z0[1] && abs( $z0[0] / $z0[1] - $s['width'] / $s['height'] ) <= .01 ) $L[ $n ] = $s; else $C[ $n ] = $s; }
+	uasort( $L, fn( $x, $y ) => $y['width'] <=> $x['width'] ); $e = null;
+	foreach ( $L + $C as $n => $s ) {
+		$crop = isset( $C[ $n ] ); if ( ! $e || $crop ) { $e = wp_get_image_editor( $file ); if ( is_wp_error( $e ) ) { $e = null; break; } $e->set_quality( WW_LIGHT_Q ); }
+		$to = preg_replace( '/\.(\w+)$/', '-$1', $n ) . '.light.webp'; $z = $e->get_size();
+		if ( ( $z['width'] !== (int) $s['width'] || $z['height'] !== (int) $s['height'] ) && is_wp_error( $e->resize( $s['width'], $s['height'], $crop ) ) ) { $e = null; continue; }
+		$r = $e->save( $dir . $to, 'image/webp' ); if ( is_wp_error( $r ) || ! is_file( $r['path'] ) ) { $e = null; continue; }
+		$a = filesize( $dir . $n ); $b = filesize( $r['path'] ); if ( $b > $a * .9 || abs( (int) $r['width'] - (int) $s['width'] ) > 1 ) { wp_delete_file( $r['path'] ); continue; }
 		$done[ $n ] = wp_basename( $r['path'] ); $was += $a; $now += $b;
 	}
+	unset( $e );
 	remove_filter( 'wp_editor_set_quality', $q, 99 ); update_post_meta( $id, '_ww_light', array( 'v' => WW_LIGHT_V, 'f' => $done, 'was' => $was, 'now' => $now, 'm' => filemtime( $file ) ) ); return true;
 }
 function ww_light_todo() {
@@ -39,8 +44,8 @@ function ww_light_todo() {
 add_action( 'ww_light_cron', function () {
 	if ( get_transient( 'ww_light_lock' ) ) return; set_transient( 'ww_light_lock', 1, 4 * MINUTE_IN_SECONDS ); require_once ABSPATH . 'wp-admin/includes/image.php';
 	$t = microtime( true ); $todo = ww_light_todo(); $n = count( $todo );
-	while ( $todo && microtime( true ) - $t < 15 ) { $id = array_shift( $todo ); if ( ! ww_light_make( $id ) ) update_post_meta( $id, '_ww_light', array( 'v' => WW_LIGHT_V, 'f' => array() ) ); }
-	delete_transient( 'ww_light_lock' ); if ( $todo ) wp_schedule_single_event( time() + 15, 'ww_light_cron' ); else { update_option( 'ww_light_v', WW_LIGHT_V ); if ( $n ) do_action( 'litespeed_purge_all' ); }
+	while ( $todo && microtime( true ) - $t < 20 ) { $id = array_shift( $todo ); if ( ! ww_light_make( $id ) ) update_post_meta( $id, '_ww_light', array( 'v' => WW_LIGHT_V, 'f' => array() ) ); }
+	delete_transient( 'ww_light_lock' ); if ( $todo ) wp_schedule_single_event( time() + 5, 'ww_light_cron' ); else { update_option( 'ww_light_v', WW_LIGHT_V ); if ( $n ) do_action( 'litespeed_purge_all' ); }
 } );
 add_action( 'init', function () { if ( (int) get_option( 'ww_light_v' ) !== WW_LIGHT_V && (int) get_option( 'ww_sizes_v' ) === WW_SIZES && ! wp_next_scheduled( 'ww_light_cron' ) ) wp_schedule_single_event( time() + 20, 'ww_light_cron' ); } );
 /* New or changed products and photos. */
