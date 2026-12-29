@@ -117,10 +117,16 @@ $$('[data-sure]').forEach(a=>a.addEventListener('click',e=>{if(a.dataset.ok)retu
  go=()=>{const l=L.filter(hit).sort((a,b)=>b.dataset.in-a.dataset.in||by[st.sort](a,b)||a._i-b._i),G=$('#lg');L.forEach(c=>c.hidden=true);l.forEach((c,i)=>{G.append(c);c.hidden=i>=st.n});
   $('#lc').textContent=l.length+(l.length===1?' product':' products');$('#lnone').hidden=l.length>0;const v=Math.min(st.n,l.length);wm.innerHTML=l.length>v?`<p>You have seen ${v} of ${l.length}</p><i style="--p:${v/l.length*100}%"></i><button type="button" data-more>Show more</button>`:'';
   $('#lap').replaceChildren(...[...st.col].map(v=>{const b=document.createElement('button');b.type='button';b.dataset.fc=v;b.innerHTML='<span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';b.firstChild.textContent=v[0].toUpperCase()+v.slice(1);b.setAttribute('aria-label','Remove '+v);return b}));
-  kb.forEach(b=>b.setAttribute('aria-pressed',b.dataset.k0===st.kind));if(Z)Z.classList.toggle('on',!!st.size)};
+  kb.forEach(b=>b.setAttribute('aria-pressed',b.dataset.k0===st.kind));if(Z)Z.parentElement.classList.toggle('on',!!st.size);[Z,O].forEach(x=>{if(x)x.parentElement.querySelector('.slv').textContent=x.selectedOptions[0].textContent})};
  const head=()=>{if(D.all===undefined||!kb.length)return;const t=st.kind?kb.find(b=>b.dataset.k0===st.kind).textContent:D.all,w=t.split(' '),h=$('#lt'),f=document.createElement('span');f.className='fw';f.textContent=w.shift();h.replaceChildren(f,' '+w.join(' '))};
- if(Z)Z.onchange=()=>{st.size=Z.value;st.n=24;go()};O.onchange=()=>{st.sort=O.value;go()};
- addEventListener('click',e=>{const T=s=>e.target.closest&&e.target.closest(s);let b;if(b=T('#shop [data-k0]')){st.kind=b.dataset.k0;st.n=24;head();go()}else if(b=T('[data-fc]')){st.col.delete(b.dataset.fc);go()}else if(T('[data-more]')){st.n+=24;go()}});
+ /* the bar slides away while scrolling down and comes back on the way up */
+ const B=$('.ltb',S),R=innerWidth<768?$('.lsl',B):B,N=$('.nav');let y=scrollY,acc=0,rest=0;
+ const lay=()=>{S.style.setProperty('--nt',N.getBoundingClientRect().height+(parseFloat(getComputedStyle(N).top)||0)+'px')},
+ mv=()=>{const n=Math.max(0,scrollY),d=n-y;y=n;const stuck=$('#lg').getBoundingClientRect().top<R.getBoundingClientRect().bottom-1;S.classList.toggle('stk',stuck);if(!stuck){S.classList.remove('off');acc=0;return}if(performance.now()<rest)return;acc=d*acc<0?d:acc+d;if(acc>8)S.classList.add('off');else if(acc<-12)S.classList.remove('off')},
+ top=()=>{if(!S.classList.contains('stk'))return;rest=performance.now()+400;const t=$('#lg').getBoundingClientRect().top+scrollY-R.getBoundingClientRect().bottom;scrollTo({top:Math.max(0,t),behavior:'instant'})};
+ lay();addEventListener('resize',lay);addEventListener('scroll',mv,{passive:true});
+ if(Z)Z.onchange=()=>{st.size=Z.value;st.n=24;go();top()};O.onchange=()=>{st.sort=O.value;st.n=24;go();top()};
+ addEventListener('click',e=>{const T=s=>e.target.closest&&e.target.closest(s);let b;if(b=T('#shop [data-k0]')){st.kind=b.dataset.k0;st.n=24;head();go();top()}else if(b=T('[data-fc]')){st.col.delete(b.dataset.fc);go()}else if(T('[data-more]')){st.n+=24;go()}});
  /* coming back with the browser's own memory of the boxes */
  const back=()=>{if(Z&&Z.value!==st.size||O.value!==st.sort){st.size=Z?Z.value:'';st.sort=O.value}go()};back();addEventListener('pageshow',back)}}
 /* ---------- homepage ---------- */

@@ -50,11 +50,11 @@ function ww_clean( $f, $v ) {
 	}
 	return trim( sanitize_text_field( $v ) );
 }
-/** Keeps only what is different from the present text of the theme. */
-function ww_store( $tab, $in ) {
-	$o = (array) get_option( 'ww_set', array() ); $o[ $tab ] = array();
-	foreach ( ww_schema()[ $tab ][2] as $s => $x ) foreach ( $x[2] as $k => $f ) { $v = ww_clean( $f, $in[ $s ][ $k ] ?? '' ); if ( 'words' === $tab && '' === $v ) continue; if ( wp_json_encode( $v ) !== wp_json_encode( ww_clean( $f, $f['d'] ) ) ) $o[ $tab ][ $s ][ $k ] = $v; } // phpcs:ignore
-	if ( 'home' === $tab ) { $all = array_keys( ww_schema()['home'][2] ); $ord = array_values( array_intersect( array_map( 'sanitize_key', (array) ( $in['_order'] ?? array() ) ), $all ) ); $o['home']['_order'] = array_merge( $ord, array_diff( $all, $ord ) ); $o['home']['_off'] = array_values( array_diff( $all, array_map( 'sanitize_key', array_keys( (array) ( $in['_on'] ?? array() ) ) ) ) ); }
+/** Keeps only what is different from the present text of the theme. $base is the screen as it was opened: what was not touched there stays as it is saved now, so an old open screen cannot undo newer changes. */
+function ww_store( $tab, $in, $base = null ) {
+	$o = (array) get_option( 'ww_set', array() ); $was = $o[ $tab ] ?? array(); $o[ $tab ] = array(); list( $word, $woff ) = 'home' === $tab ? ww_home_order() : array( array(), array() );
+	foreach ( ww_schema()[ $tab ][2] as $s => $x ) foreach ( $x[2] as $k => $f ) { $v = ww_clean( $f, $in[ $s ][ $k ] ?? '' ); if ( null !== $base && wp_json_encode( $v ) === wp_json_encode( ww_clean( $f, $base[ $s ][ $k ] ?? '' ) ) ) { if ( isset( $was[ $s ] ) && array_key_exists( $k, $was[ $s ] ) ) $o[ $tab ][ $s ][ $k ] = $was[ $s ][ $k ]; continue; } if ( 'words' === $tab && '' === $v ) continue; if ( wp_json_encode( $v ) !== wp_json_encode( ww_clean( $f, $f['d'] ) ) ) $o[ $tab ][ $s ][ $k ] = $v; } // phpcs:ignore
+	if ( 'home' === $tab ) { $all = array_keys( ww_schema()['home'][2] ); $ord = array_values( array_intersect( array_map( 'sanitize_key', (array) ( $in['_order'] ?? array() ) ), $all ) ); $o['home']['_order'] = null !== $base && array_values( (array) ( $base['_order'] ?? array() ) ) === array_values( (array) ( $in['_order'] ?? array() ) ) ? $word : array_merge( $ord, array_diff( $all, $ord ) ); $o['home']['_off'] = array_values( array_filter( $all, function ( $s ) use ( $in, $base, $woff ) { $n = ! empty( $in['_on'][ $s ] ); return null !== $base && ! empty( $base['_on'][ $s ] ) === $n ? in_array( $s, $woff, true ) : ! $n; } ) ); }
 	update_option( 'ww_set', array_filter( $o ) ); ww_fresh(); return $o;
 }
 function ww_fresh() { $GLOBALS['ww_set_new'] = 1; ww_s( 'contact', 'c' ); WC_Cache_Helper::get_transient_version( 'product', true ); do_action( 'litespeed_purge_all' ); }
@@ -98,12 +98,13 @@ function ww_screen( $tab ) {
 	if ( isset( $_POST['ww_do'] ) && check_admin_referer( "ww_$tab" ) && current_user_can( WW_CAP ) ) {
 		if ( 'reset' === $_POST['ww_do'] ) { $o = (array) get_option( 'ww_set', array() ); unset( $o[ $tab ] ); update_option( 'ww_set', $o ); ww_fresh(); echo '<div class="notice notice-success"><p>This screen is back to the original texts and photos.</p></div>'; }
 		else { $in = json_decode( wp_unslash( $_POST['ww_json'] ?? '' ), true ); // phpcs:ignore
-			if ( ! is_array( $in ) ) echo '<div class="notice notice-error"><p>Nothing was saved. Please reload this page and try again.</p></div>';
-			else { ww_store( $tab, $in ); $m = 'shop' === $tab ? ww_craft_pages() : array(); echo '<div class="notice notice-success"><p>Saved. <a href="' . esc_url( home_url( '/' ) ) . '" target="_blank">See the website</a>' . ( $m ? '. New page made for: ' . esc_html( implode( ', ', $m ) ) : '' ) . '</p></div>'; } }
+			$bs = json_decode( wp_unslash( $_POST['ww_base'] ?? '' ), true ); // phpcs:ignore
+			if ( ! is_array( $in ) || ! is_array( $bs ) ) echo '<div class="notice notice-error"><p>Nothing was saved, because this screen was opened before the last update. It is fresh now: please make your change again.</p></div>';
+			else { ww_store( $tab, $in, $bs ); $m = 'shop' === $tab ? ww_craft_pages() : array(); echo '<div class="notice notice-success"><p>Saved. <a href="' . esc_url( home_url( '/' ) ) . '" target="_blank">See the website</a>' . ( $m ? '. New page made for: ' . esc_html( implode( ', ', $m ) ) : '' ) . '</p></div>'; } }
 	}
 	wp_enqueue_media(); $ord = array_keys( $secs ); $off = array(); if ( $home ) list( $ord, $off ) = ww_home_order();
 	echo '<div class="wrap wws"><h1>' . esc_html( $title ) . '</h1>' . ( $help ? '<p>' . esc_html( $help ) . '</p>' : '' ) . ( 'words' === $tab ? '' : '<p class="description">Put stars around words for italic: *word*. These fill in by themselves: {free} free delivery from, {cod} COD fee, {online} online discount, {days} exchange days, {pack} time to send, {refund} refund time, {phone}, {email}, {address}, {hours}, {year}.</p>' ) . '<form method="post" id="wwf">';
-	wp_nonce_field( "ww_$tab" ); echo '<input type="hidden" name="ww_json"><input type="hidden" name="ww_do" value="save">';
+	wp_nonce_field( "ww_$tab" ); echo '<input type="hidden" name="ww_json"><input type="hidden" name="ww_base"><input type="hidden" name="ww_do" value="save">';
 	foreach ( $ord as $s ) { $x = $secs[ $s ]; $v = ww_s( $tab, $s );
 		echo '<details class="sec"' . ( 1 === count( $secs ) ? ' open' : '' ) . ' id="s-' . esc_attr( $s ) . '"><summary><b>' . esc_html( $x[0] ) . '</b>' . ( $home ? '<i><label><input type="checkbox" data-n="_on[' . esc_attr( $s ) . ']" name="_on[' . esc_attr( $s ) . ']" value="1"' . checked( ! in_array( $s, $off, true ), true, false ) . '> Show</label><input type="hidden" name="_order[]" value="' . esc_attr( $s ) . '"><button type="button" class="button up" aria-label="Move up">↑</button><button type="button" class="button dn" aria-label="Move down">↓</button></i>' : '' ) . '</summary><div>' . ( $x[1] ? '<p class="description">' . esc_html( $x[1] ) . '</p>' : '' );
 		foreach ( $x[2] as $k => $f ) echo ww_field( "{$s}[$k]", $f, $v[ $k ], "$s-$k" ); echo '</div></details>'; } // phpcs:ignore
@@ -121,10 +122,11 @@ F.addEventListener('click',e=>{const b=T(e).closest('button,summary label');if(!
  else if(b.classList.contains('pk')){const w=b.closest('.im'),v=w.dataset.t==='video',f=wp.media({multiple:false,library:{type:v?'video':'image'}});f.on('select',()=>{const a=f.state().get('selection').first().toJSON();w.querySelector('input').value=a.id;const g=w.querySelector('img');if(g){g.src=(a.sizes?.thumbnail||a.sizes?.full||a).url;g.hidden=false}else w.querySelector('em').textContent=a.filename;w.querySelector('.rmv').hidden=false;dirty=true});f.open()}
  else if(b.classList.contains('rmv')){const w=b.closest('.im');w.querySelector('input').value='';const g=w.querySelector('img');if(g){g.hidden=true;g.src=''}else w.querySelector('em').textContent='';b.hidden=true;dirty=true}
  else if(b.classList.contains('rst')&&confirm('Go back to the original texts and photos of this screen? Your changes here will be lost.')){dirty=false;F.elements.ww_do.value='reset';F.submit()}});
-F.addEventListener('submit',e=>{e.preventDefault();const o={};let k=0;const put=(p,v)=>{let q=o;p.forEach((x,i)=>{if(i===p.length-1){if(x==='')q[k++]=v;else q[x]=v}else q=q[x]??={}})};
+const ser=()=>{const o={};let k=0;const put=(p,v)=>{let q=o;p.forEach((x,i)=>{if(i===p.length-1){if(x==='')q[k++]=v;else q[x]=v}else q=q[x]??={}})};
  const rank=new Map;F.querySelectorAll('.rl').forEach(L=>[...L.children].forEach((d,i)=>rank.set(d,i)));
- for(const el of F.elements){if(!el.name||el.closest('template')||['ww_json','ww_do','_wpnonce','_wp_http_referer'].includes(el.name)||(el.type==='checkbox'&&!el.checked))continue;let p=el.name.replace(/\]/g,'').split('[');const d=el.closest('.r');if(d&&p.length>3)p[2]=String(rank.get(d));if(el.multiple){[...el.selectedOptions].forEach(s=>put(p,s.value));continue}put(p,el.value)}
- F.elements.ww_json.value=JSON.stringify(o);dirty=false;HTMLFormElement.prototype.submit.call(F)});
+ for(const el of F.elements){if(!el.name||el.closest('template')||['ww_json','ww_base','ww_do','_wpnonce','_wp_http_referer'].includes(el.name)||(el.type==='checkbox'&&!el.checked))continue;let p=el.name.replace(/\]/g,'').split('[');const d=el.closest('.r');if(d&&p.length>3)p[2]=String(rank.get(d));if(el.multiple){[...el.selectedOptions].forEach(s=>put(p,s.value));continue}put(p,el.value)}
+ return JSON.stringify(o)},base=ser();
+F.addEventListener('submit',e=>{e.preventDefault();F.elements.ww_json.value=ser();F.elements.ww_base.value=base;dirty=false;HTMLFormElement.prototype.submit.call(F)});
 if(location.hash)document.querySelector(location.hash)?.setAttribute('open','')})()</script>
 	<?php
 }
