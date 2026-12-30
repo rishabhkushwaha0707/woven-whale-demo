@@ -87,7 +87,7 @@ function ww_lcard( $x, $n = 9 ) {
 	$star = $x['r'] ? '<span class="rt0"><span class="vh">Rated </span>' . number_format( $x['r'][0], 1 ) . ww_icon( 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.200l1.100-6.200L3 9.600l6.200-.9z' ) . '<small>' . (int) $x['r'][1] . '</small></span>' : '';
 	return sprintf( '<article class="lc" data-id="%d" data-c="%s" data-k="%s" data-col="%s" data-p="%s" data-o="%d" data-d="%d" data-s="%d" data-in="%d" data-sale="%d" data-z="%s"%s><a href="%s"><span class="im">%s%s%s</span><span class="tx"><b>%s</b><small>%s</small><span class="pr">%s</span></span></a><div class="ft">%s%s</div><button type="button" class="hb" data-h="%d" aria-pressed="false" aria-label="Save %s">%s</button></article>',
 		$x['id'], esc_attr( $x['c'] ), esc_attr( $x['k'] ), esc_attr( $x['col'] ), esc_attr( $x['p'] ), $x['o'], $x['d'], $x['s'], $x['in'], $x['sale'], esc_attr( wp_json_encode( $x['z'] ) ), empty( $x['kn'] ) ? '' : ' data-w="' . esc_attr( ww_tok( $x['kn'] ) ) . '"', esc_url( $x['u'] ),
-		wp_get_attachment_image( $x['i'], 'woocommerce_single', false, array( 'alt' => '', 'loading' => $n < 2 ? 'eager' : 'lazy', 'fetchpriority' => $n < 1 ? 'high' : 'auto', 'sizes' => '(min-width:1100px) 300px, (min-width:768px) 32vw, 48vw' ) ),
+		wp_get_attachment_image( $x['i'], 'woocommerce_single', false, array( 'alt' => '', 'loading' => $n < 2 ? 'eager' : 'lazy', 'fetchpriority' => $n < 1 ? 'high' : 'auto', 'sizes' => '(min-width:1100px) 440px, (min-width:768px) 44vw, 58vw' ) ),
 		! $x['in'] ? '<span class="ot">' . ww_t( ww_v( 'product', 'words', 'out' ) ) . '</span>' : ( $x['nw'] ? '<span class="ot">' . ww_t( ww_v( 'shop', 'list', 'newl' ) ) . '</span>' : '' ), $star, esc_html( $x['short'] ), esc_html( $x['sub'] ), $pr, WW_ONLINE_OFF > 0 ? '<span class="on5"><strong>' . ww_rs( ww_online( $x['p'] ) ) . '</strong> online</span>' : '<span class="on5"></span>',
 		$x['in'] ? '<button type="button" class="qa" data-qa="' . $x['id'] . '" aria-label="Add ' . esc_attr( $x['n'] ) . ' to bag">Add</button>' : '', $x['id'], esc_attr( $x['n'] ), ww_icon( WW_HEART ) );
 }
@@ -97,7 +97,7 @@ function ww_later( $h ) { return str_replace( array( ' src="', ' srcset="', ' lo
 /** Homepage card. */
 function ww_hcard( $x, $row = true, $n = 0 ) {
 	$tag = 'zari' === $x['c'] ? array( ww_t( ww_v( 'shop', 'list', 'fest' ) ), 'bg-[#F3E3B5] text-[#6B4A12]' ) : ( $x['nw'] ? array( ww_t( ww_v( 'shop', 'list', 'newl' ) ), 'bg-[#23356B] text-white' ) : null );
-	$img = fn( $id, $c ) => wp_get_attachment_image( $id, 'woocommerce_single', false, array( 'alt' => '', 'loading' => 'lazy', 'class' => $c, 'sizes' => '(min-width:1100px) 340px, 76vw' ) );
+	$img = fn( $id, $c ) => wp_get_attachment_image( $id, 'woocommerce_single', false, array( 'alt' => '', 'loading' => 'lazy', 'class' => $c, 'sizes' => '(min-width:1100px) 460px, 84vw' ) );
 	$a = '<div class="relative" data-gi="' . $x['id'] . '" data-p="' . esc_attr( $x['p'] ) . '"><a class="group block rounded-2xl bg-white transition-[box-shadow,transform] duration-500 ' . ( $row ? 'border border-[#EDEAE4] p-2 hover:-translate-y-1 hover:shadow-[0_24px_48px_-24px_rgba(29,27,22,0.25)]' : '' ) . '" href="' . esc_url( $x['u'] ) . '"><div class="relative aspect-[5/7] overflow-hidden rounded-xl bg-[#F2F0EC]">'
 		. $img( $x['i'], 'absolute inset-0 size-full object-cover transition-[opacity,transform] duration-700 ease-out ' . ( $x['i2'] ? 'group-hover:scale-[1.03] group-hover:opacity-0' : '' ) )
 		. ( $x['i2'] ? ww_later( $img( $x['i2'], 'ww-2nd absolute inset-0 size-full scale-[1.06] object-cover opacity-0 transition-[opacity,transform] duration-700 ease-out group-hover:scale-100 group-hover:opacity-100' ) ) : '' )
@@ -117,7 +117,7 @@ function ww_pick( $f, $sort, $n ) {
 add_shortcode( 'ww_products', function ( $a ) {
 	$a = shortcode_atts( array( 'craft' => '', 'number' => 6 ), $a ); $o = '';
 	foreach ( ww_pick( fn( $p ) => ww_in_cat( $p, $a['craft'] ), 'sales', (int) $a['number'] ) as $x )
-		$o .= sprintf( '<a href="%s">%s<b>%s</b><span class="pr"><strong>%s</strong>%s</span></a>', esc_url( $x['u'] ), wp_get_attachment_image( $x['i'], 'woocommerce_single', false, array( 'alt' => '', 'loading' => 'lazy', 'sizes' => '(min-width:768px) 260px, 46vw' ) ), esc_html( $x['n'] ), ww_rs( $x['p'] ), $x['o'] ? ' <s>' . ww_rs( $x['m'] ) . '</s>' : '' );
+		$o .= sprintf( '<a href="%s">%s<b>%s</b><span class="pr"><strong>%s</strong>%s</span></a>', esc_url( $x['u'] ), wp_get_attachment_image( $x['i'], 'woocommerce_single', false, array( 'alt' => '', 'loading' => 'lazy', 'sizes' => '(min-width:768px) 420px, 56vw' ) ), esc_html( $x['n'] ), ww_rs( $x['p'] ), $x['o'] ? ' <s>' . ww_rs( $x['m'] ) . '</s>' : '' );
 	return '<div class="rail">' . $o . '</div>';
 } );
 

@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.25' );
+define( 'WW_VER', '0.9.26' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -228,7 +228,9 @@ add_action( 'wp_enqueue_scripts', function () {
 remove_action( 'wp_head', 'print_emoji_detection_script', 7 ); remove_action( 'wp_print_styles', 'print_emoji_styles' ); remove_action( 'wp_enqueue_scripts', 'wp_enqueue_emoji_styles' );
 add_action( 'after_setup_theme', function () { add_image_size( 'ww_card', 480 ); add_image_size( 'ww_shot', 900 ); } );
 /* Big product photo: very sharp phone screens get the 900 px copy, which still has more than two dots per point. A tap opens the full photo. */
-const WW_SHOT = '(min-width:1100px) 640px, (min-width:768px) 50vw, (min-resolution:2.5dppx) 69vw, 100vw';
+/* The sizes of product photos are asked a little larger than they are shown: browsers otherwise round down to a softer copy. */
+add_filter( 'wp_img_tag_add_auto_sizes', '__return_false' );
+const WW_SHOT = '(min-width:1100px) 860px, (min-width:768px) 64vw, (min-resolution:2.5dppx) 69vw, 100vw';
 /* An older speed add-on asks for a second copy of the main photo, in a size the page does not use. Only this theme's own request stays. */
 add_action( 'wp_head', function () { ob_start(); }, -1000 );
 add_action( 'wp_head', function () { $h = (string) ob_get_clean(); $n = preg_replace( '#<link(?=[^>]*\brel=["\']preload["\'])(?=[^>]*\bas=["\']image["\'])(?![^>]*\bdata-ww\b)[^>]*>\s*#i', '', $h ); echo null === $n ? $h : $n; }, PHP_INT_MAX ); // phpcs:ignore
