@@ -117,7 +117,7 @@ function ww_bag() {
 <div class="pgs" id="sum"><?php echo ww_coupon_box( $s ); if ( ww_fr_bag() ) : echo ww_fr_pay( $s ); elseif ( $on && isset( $g['cod'] ) ) : ?>
 <section class="tl"><h3>Payment</h3><div class="pay" role="group" aria-label="Payment"><button type="button" data-pm="<?php echo esc_attr( $on ); ?>" aria-pressed="<?php echo 'cod' !== $m ? 'true' : 'false'; ?>"><b>Pay online</b><?php if ( WW_ONLINE_OFF > 0 ) echo '<span>Save ' . ww_rs( ww_online_off( $s['now'] - $s['cp'] ) ) . '</span>'; ?></button><button type="button" data-pm="cod" aria-pressed="<?php echo 'cod' === $m ? 'true' : 'false'; ?>"><b>Cash on delivery</b><?php echo WW_COD_FEE > 0 ? ww_rs( WW_COD_FEE ) . ' fee' : 'No extra fee'; ?></button></div></section><?php endif; ?>
 <section class="tl" id="pd"><h3>Price details (<?php echo (int) $s['n'] . ( 1 === $s['n'] ? ' item' : ' items' ); ?>)</h3><?php echo ww_price_rows( $s, true ); ?></section>
-<p class="soft fine"><button type="button" data-open="exch"><?php echo ww_t( ww_v( 'rules', 'bag', 'line' ) ); ?></button></p>
+<?php if ( $ln = ww_v( 'rules', 'bag', 'line' ) ) echo '<p class="soft fine">' . ww_t( $ln ) . '</p>'; // phpcs:ignore ?>
 <div class="pgf"><p><strong><?php echo ww_rs( $s['tot'] ); ?></strong><span id="sav"><?php echo (int) $s['n'] . ( 1 === $s['n'] ? ' item' : ' items' ); ?></span></p><a class="go" data-pay href="<?php echo esc_url( wc_get_checkout_url() ); ?>">Continue</a></div></div></div></div>
 	<?php return ob_get_clean();
 }

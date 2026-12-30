@@ -64,7 +64,7 @@ add_action( 'template_redirect', function () {
 	}
 	if ( 'swap' === $do ) {
 		$it = $o->get_item( absint( $_POST['item'] ?? 0 ) ); $p = wc_get_product( absint( $_POST['v'] ?? 0 ) ); // phpcs:ignore
-		if ( ! ww_can_change( $o ) ) $back( 'This order is already on its way to you, so it cannot be changed. You can exchange it after delivery.', 'error' );
+		if ( ! ww_can_change( $o ) ) $back( 'This order is already on its way to you, so it cannot be changed. Please message us on WhatsApp.', 'error' );
 		if ( ! $it instanceof WC_Order_Item_Product || (int) $it->get_order_id() !== $id || ! ww_swap_ok( $it, $p ) ) $back( 'That one has just sold out, or cannot be swapped. Your order has not changed.', 'error' );
 		$t = ww_swap( $o, $it, $p ); if ( ! $t ) $back( 'That one has just sold out. Your order has not changed.', 'error' );
 		$o = wc_get_order( $id ); $o->add_order_note( "Order changed: $t.", 1, false );
