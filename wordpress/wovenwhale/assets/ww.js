@@ -218,6 +218,10 @@ const pick=b=>{const v=P.sizes.find(x=>x.id==b.dataset.v);if(!v.in){fit.textCont
   {const m=$('#fm'),t=P.fits&&P.fits[v.s];if(m){m.hidden=!t;m.textContent=t||''}}fit.textContent=v.q!==null&&v.q>0&&v.q<=P.low?`Only ${v.q} left in ${v.s}`:'';$('#pr').textContent=rs(v.p);const o=v.m>v.p;$('#mw0').hidden=$('#pc').hidden=!o;if(o){$('#mrp').textContent=rs(v.m);$('#pc').textContent=Math.round(100-v.p/v.m*100)+'% off'}{const d=$('#dfee');if(d)d.textContent=P.free!==null&&v.p>=P.free?'Free':P.fee}};
 szs.forEach(b=>b.onclick=()=>pick(b));
 $$('.cl button').forEach(b=>b.onclick=()=>{P.colour=b.dataset.c;if($('#fm'))$('#fm').hidden=true;$$('.cl button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#cnm').textContent=b.textContent;cur=null;fit.textContent='';let g='';szs.forEach(x=>{const v=P.sizes.find(y=>y.id==x.dataset.v);x.hidden=v.c!==P.colour;x.setAttribute('aria-pressed',false);if(!x.hidden)g=v.img||g});const i=$('#gal img');if(g){i.removeAttribute('srcset');i.src=g;i.parentElement.dataset.full=g;gal.scrollTo({left:0})}});
+/* other colours are other pages: the chosen size goes along */
+{const K='ww-z',N=$('#cgn'),A=$$('.cg a');let z='';try{z=sessionStorage.getItem(K)||'';sessionStorage.removeItem(K)}catch{}
+ if(z){const b=szs.find(b=>!b.hidden&&P.sizes.find(x=>x.id==b.dataset.v&&x.s===z&&x.in));if(b)pick(b)}
+ A.forEach(a=>{const nm=N.textContent;a.addEventListener('click',e=>{if(a.getAttribute('aria-current')){e.preventDefault();return}try{if(cur)sessionStorage.setItem(K,cur.s)}catch{}});a.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')N.textContent=a.dataset.cn});a.addEventListener('pointerleave',()=>{N.textContent=nm})})}
 /* a link, an ad or Google can ask for one colour and size */
 {const u=new URLSearchParams(location.search),sl=x=>String(x||'').toLowerCase().trim().replace(/[\s_]+/g,'-');let c='',z='';u.forEach((v,k)=>{if(/^attribute_/.test(k)){if(/colou?r/.test(k))c=sl(v);else if(/size|waist/.test(k))z=sl(v)}});
  if(c&&c!==P.colour){const b=$$('.cl button').find(b=>sl(b.dataset.c)===c);if(b)b.click()}
