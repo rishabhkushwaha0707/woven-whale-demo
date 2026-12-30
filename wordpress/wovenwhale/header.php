@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 <html <?php language_attributes(); ?> data-ih data-box data-style="loom" data-font="outfit" data-fin="studio" data-tc="white" data-ph="auto" data-rv="pvw" data-tg style="--tg:6px;--ih:558px;--iw:100%;--ic:1px">
 <head>
 <meta charset="<?php bloginfo( 'charset' ); ?>">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <?php wp_head(); ?>
 </head>
 <body <?php body_class(); ?>>
