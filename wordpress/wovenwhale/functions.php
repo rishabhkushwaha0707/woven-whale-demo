@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.26' );
+define( 'WW_VER', '0.9.27' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -240,7 +240,8 @@ add_filter( 'wp_speculation_rules_href_exclude_paths', fn( $p ) => array_merge( 
 /* The browser is told about the biggest photo of the page before anything else. */
 add_action( 'wp_head', function () {
 	$one = function ( $u, $m = '', $set = '', $sz = '' ) { if ( $u ) echo '<link data-ww rel="preload" as="image" fetchpriority="high" href="' . esc_url( $u ) . '"' . ( $m ? ' media="' . esc_attr( $m ) . '"' : '' ) . ( $set ? ' imagesrcset="' . esc_attr( $set ) . '" imagesizes="' . esc_attr( $sz ) . '"' : '' ) . ">\n"; };
-	if ( is_front_page() && $b = ww_v( 'home', 'banners', 'rows' )[0] ?? null ) { $m = str_starts_with( $b['img'], 'a:' ) ? ww_im( $b['img'] . '_m' ) : null; if ( $m ) $one( $m[0], '(max-width:767px)' ); $one( ww_im( $b['img'] )[0] ?? '', $m ? '(min-width:768px)' : '' ); }
+	if ( is_front_page() && ( $b = ww_banners()[0] ?? null ) && ! empty( $b['full'] ) ) { $m = ! empty( $b['fullm'] ) ? ww_im( $b['fullm'], 'full' ) : null; if ( $m ) $one( $m[0], '(max-width:767px),(max-width:1099px) and (orientation:portrait)' ); $one( ww_im( $b['full'], 'full' )[0] ?? '', $m ? '(min-width:1100px),(min-width:768px) and (orientation:landscape)' : '' ); }
+	elseif ( is_front_page() && $b ) { $m = str_starts_with( $b['img'], 'a:' ) ? ww_im( $b['img'] . '_m' ) : null; if ( $m ) $one( $m[0], '(max-width:767px)' ); $one( ww_im( $b['img'] )[0] ?? '', $m ? '(min-width:768px)' : '' ); }
 	elseif ( is_product() && $i = get_post_thumbnail_id( get_queried_object_id() ) ) $one( wp_get_attachment_image_url( $i, 'woocommerce_single' ), '', (string) wp_get_attachment_image_srcset( $i, 'woocommerce_single' ), WW_SHOT );
 	elseif ( is_page() && preg_match_all( '#(?:%IMG%|/wovenwhale/assets/img)/(zs_loom_m|zs_loom|h_two|zp_\w+?)\.webp#', get_post_field( 'post_content', get_queried_object_id() ), $m ) ) { $i = array_slice( array_unique( $m[1] ), 0, 2 ); $x = WW_URI . '/assets/img/'; if ( 'zs_loom_m' === $i[0] ) { $one( $x . 'zs_loom_m.webp', '(max-width:767px)', "{$x}zs_loom_m-s.webp 560w, {$x}zs_loom_m.webp 768w", '95vw' ); $one( $x . 'zs_loom.webp', '(min-width:768px)' ); } else $one( "$x{$i[0]}.webp", '', "$x{$i[0]}-s.webp 560w, $x{$i[0]}.webp 1000w", '(min-width:768px) 45vw, 92vw' ); }
 }, 2 );
