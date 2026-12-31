@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.27' );
+define( 'WW_VER', '0.9.28' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -114,7 +114,7 @@ function ww_read_sizes( WC_Product $p ) {
 		if ( '' === $size ) { $size = $col; $col = ''; }
 		$t = $col && taxonomy_exists( 'pa_colour' ) ? get_term_by( 'slug', $col, 'pa_colour' ) : null;
 		$q = $v->managing_stock() ? (int) $v->get_stock_quantity() : null;
-		$out[] = array( 'id' => $id, 'c' => $col, 'cn' => $t ? $t->name : ucwords( str_replace( '-', ' ', $col ) ), 'img' => $col ? (string) wp_get_attachment_image_url( $v->get_image_id(), 'woocommerce_single' ) : '', 's' => ww_size( $size ), 'in' => $v->is_in_stock(), 'q' => $q, 'p' => (float) wc_get_price_to_display( $v ), 'm' => (float) wc_get_price_to_display( $v, array( 'price' => $v->get_regular_price() ) ) );
+		$out[] = array( 'id' => $id, 'c' => $col, 'cn' => $t ? $t->name : ucwords( str_replace( '-', ' ', $col ) ), 'img' => $col ? (string) wp_get_attachment_image_url( $v->get_image_id(), 'woocommerce_single' ) : '', 's' => ww_size( $size ), 'in' => $v->is_in_stock(), 'q' => $q, 'd' => $v->is_in_stock() ? ww_soon( ww_ship_day( $id ) ) : '', 'dd' => $v->is_in_stock() ? ww_day( ww_ship_day( $id ) ) : '', 'p' => (float) wc_get_price_to_display( $v ), 'm' => (float) wc_get_price_to_display( $v, array( 'price' => $v->get_regular_price() ) ) );
 	}
 	$o = array_flip( array( 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL' ) );
 	usort( $out, fn( $a, $b ) => ( $o[ $a['s'] ] ?? 50 + (int) $a['s'] ) <=> ( $o[ $b['s'] ] ?? 50 + (int) $b['s'] ) );
@@ -143,6 +143,7 @@ function ww_rail( $ids ) {
 
 require WW_DIR . '/inc/words.php';
 require WW_DIR . '/inc/settings.php';
+require WW_DIR . '/inc/restock.php';
 require WW_DIR . '/inc/bag.php';
 require WW_DIR . '/inc/shop.php';
 require WW_DIR . '/inc/order.php';

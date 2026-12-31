@@ -41,7 +41,7 @@ function ww_swap( $o, $it, $p ) {
 	if ( $p->managing_stock() && $red ) { $n = wc_update_product_stock( $p, $q, 'decrease' ); if ( false === $n || is_wp_error( $n ) ) return ''; if ( $n < 0 && ! $p->backorders_allowed() ) { wc_update_product_stock( $p, $q, 'increase' ); return ''; } }
 	if ( $red && $old && $old->managing_stock() ) wc_update_product_stock( $old, $red, 'increase' );
 	if ( $old ) foreach ( array_keys( $old->get_attributes() ) as $k ) $it->delete_meta_data( $k );
-	$it->set_product( $p );
+	$it->set_product( $p ); ww_ship_mark( $it, $p->get_id() );
 	if ( $red && $p->managing_stock() ) $it->update_meta_data( '_reduced_stock', $q ); elseif ( $red ) $it->delete_meta_data( '_reduced_stock' );
 	$it->save();
 	return trim( $from ) . ' → ' . trim( ww_item_name( $it ) . ' ' . ww_var_label( $p ) );
@@ -114,7 +114,7 @@ function ww_order_actions( $o ) {
 		$its = $o->get_items(); echo '<dialog id="osw" class="osd osw"><div>' . $dh( 'Change your order' ); // phpcs:ignore
 		foreach ( $its as $iid => $it ) {
 			$old = $it->get_product(); $par = wc_get_product( $it->get_product_id() ); $u = ww_item_unit( $it ); $q = $it->get_quantity();
-			$box = function ( $list, $key, $hide, $lab ) use ( $it ) { $x = ''; foreach ( $list as $z ) { $p = wc_get_product( $z['id'] ); if ( ! $p ) continue; $me = $it->get_variation_id() === $z['id']; $ok = ! $me && ww_swap_ok( $it, $p ); $x .= '<label' . ( $me ? ' class="me"' : '' ) . '><input type="radio" name="v" value="' . (int) $z['id'] . '"' . ( $ok ? '' : ' disabled' ) . '><span>' . esc_html( ( ! empty( $z['c'] ) ? ucwords( str_replace( '-', ' ', $z['c'] ) ) . ' ' : '' ) . $z['s'] ) . '</span></label>'; } return $x ? '<fieldset class="szs" data-for="' . esc_attr( $key ) . '"' . ( $hide ? ' hidden' : '' ) . '><legend>' . esc_html( $lab ) . '</legend>' . $x . '</fieldset>' : ''; };
+			$box = function ( $list, $key, $hide, $lab ) use ( $it ) { $x = ''; foreach ( $list as $z ) { $p = wc_get_product( $z['id'] ); if ( ! $p ) continue; $me = $it->get_variation_id() === $z['id']; $ok = ! $me && ww_swap_ok( $it, $p ); $x .= '<label' . ( $me ? ' class="me"' : '' ) . '><input type="radio" name="v" value="' . (int) $z['id'] . '"' . ( $ok ? '' : ' disabled' ) . '><span>' . esc_html( ( ! empty( $z['c'] ) ? ucwords( str_replace( '-', ' ', $z['c'] ) ) . ' ' : '' ) . $z['s'] ) . ( ! empty( $z['dd'] ) && $ok ? '<small>' . esc_html( 'Sent ' . $z['dd'] ) . '</small>' : '' ) . '</span></label>'; } return $x ? '<fieldset class="szs" data-for="' . esc_attr( $key ) . '"' . ( $hide ? ' hidden' : '' ) . '><legend>' . esc_html( $lab ) . '</legend>' . $x . '</fieldset>' : ''; };
 			echo '<details class="osi"' . ( 1 === count( $its ) ? ' open' : '' ) . '><summary>' . ( $old ? $old->get_image( 'woocommerce_thumbnail', array( 'alt' => '' ) ) : '' ) . '<span><b>' . esc_html( ww_item_name( $it ) ) . '</b><small>' . esc_html( trim( ( ww_var_label( $old ) ? 'Size ' . ww_var_label( $old ) . ', ' : '' ) . "quantity $q" ) ) . '</small></span>' . ww_icon( 'M6 9l6 6 6-6' ) . '</summary><form method="post">' . $h . '<input type="hidden" name="item" value="' . (int) $iid . '">'; // phpcs:ignore
 			if ( $par && $par->is_type( 'variable' ) ) echo $box( ww_sizes( $par ), 'own', false, 'Choose a new size' ); // phpcs:ignore
 			$tiles = ''; $sz = '';

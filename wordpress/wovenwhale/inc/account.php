@@ -36,7 +36,7 @@ function ww_order_lines( $o ) {
 	foreach ( $o->get_items() as $it ) {
 		$p = $it->get_product(); $m = array(); $par = $it->get_product_id() ? get_the_title( $it->get_product_id() ) : '';
 		if ( $p && $p->is_type( 'variation' ) ) foreach ( $p->get_attributes() as $k => $v ) if ( $v ) $m[] = false !== stripos( $k, 'colo' ) ? ucwords( str_replace( '-', ' ', $v ) ) : 'Size ' . ww_size( $v );
-		$m[] = 'quantity ' . $it->get_quantity();
+		$m[] = 'quantity ' . $it->get_quantity(); if ( $sd = $it->get_meta( '_ww_ship', true ) ) $m[] = 'sent on ' . ww_day( $sd );
 		printf( '<div class="kit">%s<span><b>%s</b><small>%s</small></span><span>%s</span></div>', $p ? $p->get_image( 'woocommerce_thumbnail', array( 'alt' => '' ) ) : '<i></i>', esc_html( html_entity_decode( $par ?: $it->get_name() ) ), esc_html( ucfirst( implode( ', ', array_filter( $m ) ) ) ), ww_rs( $it->get_subtotal() + $it->get_subtotal_tax() ) );
 	}
 	$r = fn( $l, $v, $c = '' ) => printf( '<p class="t%s"><span>%s</span><span%s>%s</span></p>', 'big' === $c ? ' big' : '', esc_html( $l ), 'gd' === $c ? ' class="gd"' : '', esc_html( html_entity_decode( $v ) ) );
