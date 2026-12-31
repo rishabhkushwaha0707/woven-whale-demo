@@ -35,7 +35,7 @@ function ww_index() {
 			'i' => (int) $p->get_image_id(), 'i2' => (int) ( $g[0] ?? 0 ), 'c' => $cat, 'k' => $kind, 'kn' => ww_know( $p ), 'col' => $col, 'short' => $short ?: $p->get_name(), 'sub' => $sub ?: ucfirst( trim( ( ww_cats()[ $cat ][0] ?? '' ) . ' ' . $kind ) ),
 			'd' => $d ? $d->getTimestamp() : 0, 's' => (int) $p->get_total_sales(), 'nw' => $d && $d->getTimestamp() > time() - (int) ww_v( 'shop', 'list', 'new' ) * DAY_IN_SECONDS, 'sale' => has_term( 'sale', 'product_cat', $p->get_id() ),
 			'r' => $p->get_review_count() ? array( round( (float) $p->get_average_rating(), 1 ), $p->get_review_count() ) : null,
-			'z' => array_map( fn( $z ) => array( $z['id'], $z['s'], $z['in'] ? 1 : 0, $z['c'], str_replace( '*', '', $z['d'] ) ), ww_sizes( $p ) ),
+			'z' => array_map( fn( $z ) => array( $z['id'], $z['s'], $z['in'] ? 1 : 0, $z['c'], $z['d'], $z['dt'] ), ww_sizes( $p ) ),
 		);
 	}
 	set_transient( $key, array( 'v' => $ver, 'x' => $x ), DAY_IN_SECONDS );
