@@ -1,7 +1,7 @@
 <?php
 /** Sizes that are sold before they are in the warehouse. Each size can carry the day it is sent; the shopper sees it before paying, and the order keeps it. After that day it switches off by itself. */
 defined( 'ABSPATH' ) || exit;
-const WW_SHIP_META = 'We send it on';
+const WW_SHIP_META = 'Dispatch date';
 
 /** The day (Y-m-d) this size is sent, or '' when it is sent as usual. */
 function ww_ship_day( $id ) { $d = (string) get_post_meta( (int) $id, '_ww_ship', true ); return preg_match( '/^\d{4}-\d\d-\d\d$/', $d ) && $d >= current_time( 'Y-m-d' ) ? $d : ''; }
@@ -31,12 +31,12 @@ add_filter( 'woocommerce_hidden_order_itemmeta', fn( $a ) => array_merge( (array
 /** The orders list shows it, so nobody looks for the parcel too early. */
 foreach ( array( 'woocommerce_shop_order_list_table_custom_column', 'manage_shop_order_posts_custom_column' ) as $ww_h ) add_action( $ww_h, function ( $c, $o ) {
 	if ( 'order_number' !== $c ) return; $o = $o instanceof WC_Order ? $o : wc_get_order( $o ); if ( ! $o || ! $o->has_status( array( 'pending', 'on-hold', 'processing' ) ) ) return;
-	if ( $d = ww_order_day( $o ) ) echo '<br><mark style="background:#fdf0cf;padding:2px 6px;border-radius:4px">Restock, send ' . esc_html( ww_day( $d, 'j M' ) ) . '</mark>';
+	if ( $d = ww_order_day( $o ) ) echo '<br><mark style="background:#fdf0cf;padding:2px 6px;border-radius:4px">Restock, dispatch ' . esc_html( ww_day( $d, 'j M' ) ) . '</mark>';
 }, 20, 2 );
 
 /* ---------- one box on every size in the product's Variations tab ---------- */
 add_action( 'woocommerce_variation_options_inventory', function ( $n, $data, $v ) {
-	echo '<p class="form-row form-row-full"><label>Being restocked: we send it on</label><input type="date" name="ww_ship[' . (int) $n . ']" value="' . esc_attr( get_post_meta( $v->ID, '_ww_ship', true ) ) . '" style="width:180px"> <span class="description">Shoppers see this day before they pay. Set the stock to the pieces you will really get. Empty: sent as usual.</span></p>';
+	echo '<p class="form-row form-row-full"><label>Being restocked: dispatch date</label><input type="date" name="ww_ship[' . (int) $n . ']" value="' . esc_attr( get_post_meta( $v->ID, '_ww_ship', true ) ) . '" style="width:180px"> <span class="description">Shoppers see this day before they pay. Set the stock to the pieces you will really get. Empty: dispatched as usual.</span></p>';
 }, 10, 3 );
 add_action( 'woocommerce_save_product_variation', function ( $id, $n ) {
 	if ( ! isset( $_POST['ww_ship'][ $n ] ) || ! current_user_can( 'edit_post', $id ) ) return; // phpcs:ignore
