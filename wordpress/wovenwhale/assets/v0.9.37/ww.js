@@ -141,42 +141,34 @@ $$('[data-sure]').forEach(a=>a.addEventListener('click',e=>{if(a.dataset.ok)retu
  const T=$('#eh');if(T){const X=$$('[data-es]',T),D=$$('[data-ed]',T),P=$('#epa');let i=0,stop=calm,tm=0,vis=true,x0=0;
  const pf=()=>{P.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(stop?'M8 5l11 7-11 7z':'M9 6v12M15 6v12')+'"/></svg>';P.setAttribute('aria-label',stop?'Play banners':'Pause banners')},g=n=>{i=(n+X.length)%X.length;X.forEach((s,k)=>{const on=k===i;s.classList.toggle('is-active',on);if(on&&s.dataset.i)T.style.setProperty('--ink',s.dataset.i);s.inert=!on;s.style.opacity=on?1:0;s.style.zIndex=on?10:0});D.forEach((d,k)=>{d.setAttribute('aria-current',k===i);d.firstElementChild.style.cssText=k===i?'width:40px':'width:12px;opacity:.5'})},
  run=()=>{clearInterval(tm);if(!stop&&X.length>1)tm=setInterval(()=>{if(vis&&!document.hidden&&!$('dialog[open]'))g(i+1)},T.dataset.sec*1000)},hold=()=>{stop=true;pf();run()};
- D.forEach((d,k)=>d.onclick=()=>{hold();g(k)});P.onclick=()=>{stop=!stop;T.classList.toggle('hld',stop);pf();run()};const sea=$('.sea',T);if(sea){const[ca,cb]=$$('canvas',sea),M=$$('.whl',sea),A=ca.getContext('2d'),B=cb.getContext('2d'),K=document.createElement('canvas'),C=K.getContext('2d'),c=4,R=10,
-  /* four cloths: temple border, ikat, jamdani, check */
-  hs=x=>(x*7919%13)/13,PT=[
-   {t:'#e9b949',f:(x,r)=>r<2||r===9?'#e9b949':r<8&&Math.abs(x%12-5.5)<(8-r)*.95?'#e9b949':r<6&&x%12>11?'#f6e7c8':'#7d1f2c'},
-   {t:'#f4e6cf',f:(x,r)=>{const d=Math.abs(x%18-8.5)+Math.abs(r-4.5)*1.5+hs(x)*2;return d<3?'#c4452f':d<7?'#f4e6cf':x%18===17?'#8fb0d8':'#25396e'}},
-   {t:'#a33a2c',f:(x,r)=>{const a=x%16-7,b=r-5,q=Math.abs(a)+Math.abs(b);return r<1||r>8?'#a33a2c':q<1?'#e9b949':(a===0||b===0)&&q<4?'#a33a2c':q===2?'#5f7d3f':'#f3e1cb'}},
-   {t:'#8f1f26',f:(x,r)=>{const a=x%14<3,b=r===2||r===3||r===7;return a&&b?'#5d1219':a||b?'#a8323a':'#dfe5c8'}}];
-  let W=0,S=0,H=0,z=0,dpr=1,cols=0,pi=0,row=4,dir=1,x=0,ph='weave',t0=0,last=0,tow=0,raf=0,bits=[],done=0,hop=0;
-  const dk=(h,k)=>{const n=parseInt(h.slice(1),16);return`rgb(${[16,8,0].map(s=>Math.round((n>>s&255)*k)).join()})`},
-  cell=(a,r)=>{const q=PT[pi].f(a,r);C.fillStyle=dk(q,(a+r)&1?.86:1);C.fillRect(a*c,(R-1-r)*c,c,c);C.fillStyle='#ffffff26';C.fillRect(a*c,(R-1-r)*c,c,1)},
-  fill=(r,a,b)=>{for(let k=Math.max(0,a);k<Math.min(cols,b);k++){cell(k,r);cell(k,r+1)}},
-  size=()=>{const w=T.clientWidth;if(w===W)return;W=w;dpr=Math.min(2,devicePixelRatio||1);S=R*c;H=sea.clientHeight;z=M[0].clientWidth;cols=Math.ceil(W/c);for(const k of[ca,cb]){k.width=W*dpr;k.height=H*dpr;k.getContext('2d').setTransform(dpr,0,0,dpr,0,0)}K.width=cols*c;K.height=S;for(let r=0;r<row;r+=2)fill(r,0,cols);x=-z;done=0;dir=1;ph='weave'},
-  pop=(X,Y,n)=>{for(let k=0;k<n;k++){const a=-Math.PI*(k+.5)/n;bits.push({x:X,y:Y,u:Math.cos(a)*(34+k%3*22),v:Math.sin(a)*(70+k%4*26),l:1,r:2+k%3,b:0})}},
-  bub=(X,Y)=>bits.push({x:X,y:Y,u:(Math.random()-.5)*14,v:-22-Math.random()*16,l:1,r:2.5+Math.random()*3.5,b:1}),
-  put=(m,X,Y,rot,k)=>{m.style.transform=`translate(${(X-m.clientWidth/2).toFixed(1)}px,${(Y-m.clientHeight/2).toFixed(1)}px) scaleX(${k}) rotate(${rot.toFixed(1)}deg)`},
-  /* threads of the warp, seen only near the whale: one layer behind it, one in front, like the shed of a loom */
-  warp=(g,X,Y,o)=>{const q=z*.95;for(let a=Math.ceil((X-q)/14)*14+o;a<X+q;a+=14){const d=1-Math.abs(a-X)/q;if(d<=0)continue;const h=(z*.5)*Math.sqrt(d)+6,G=g.createLinearGradient(0,Y+10,0,Y-h);G.addColorStop(0,`rgba(255,246,230,${.75*d})`);G.addColorStop(1,'rgba(255,246,230,0)');g.strokeStyle=G;g.lineWidth=1.2;g.beginPath();g.moveTo(a,H);g.lineTo(a+(o?2:-2)*d,Y-h);g.stroke()}},
-  cloth=(wv,dx)=>{const top=H-S;if(!wv&&!dx){B.drawImage(K,0,0,K.width,S,0,top,K.width,S);return}for(let a=0;a<W+12;a+=12){const y=Math.sin(a/70+last/260)*wv;B.drawImage(K,a,0,12,S,a+dx,top+y,12.5,S+8)}},
-  spd=()=>W<768?150:Math.min(360,W/4.4),
-  step=(now)=>{raf=requestAnimationFrame(step);if(now-last<(W<768?30:15))return;const dt=Math.min(.05,(now-last)/1000);last=now;A.clearRect(0,0,W,H);B.clearRect(0,0,W,H);
-   const fell=H-row*c,sw=Math.sin(now/330);let X=x,Y=fell-z*.255+sw*2.5,rot=sw*3,wv=0,dx=0;
-   if(ph==='weave'){x+=dir*spd()*dt;X=x;const u=(x+z)/(W+2*z),p=dir>0?u:1-u;
-     /* every second way across it leaps once */
-     if(row%4===2){const a=.38,b=.62;if(p>a&&p<b){const q=(p-a)/(b-a);Y-=Math.sin(Math.PI*q)*Math.min(H-S-z*.5,W<768?z*.55:z*.8);rot=(q-.5)*62;if(!hop){hop=1;pop(x,fell,9)}}else if(hop===1&&p>=b){hop=0;pop(x,fell,9)}}
-     const e=Math.round((x-dir*z*.3)/c);if(dir>0){if(e>done){fill(row,done,e);done=e}}else if(e<done){fill(row,e,done);done=e}
-     if(Math.random()<dt*3)bub(x-dir*z*.1,fell-z*.3);
-     if(dir>0?x>W+z:x<-z){dir>0?fill(row,done,cols):fill(row,0,done);row+=2;dir=-dir;done=dir>0?0:cols;hop=0;if(row>=R){ph='joy';t0=now;dir=1;x=-z}}
-     cloth(0,0);const tx=x-dir*z*.46,ty=Y+(hop?4:-z*.04);B.strokeStyle=PT[pi].t;B.lineWidth=2;B.lineCap='round';B.beginPath();const sx=done*c;B.moveTo(sx,fell-2);B.quadraticCurveTo((sx+tx)/2,Math.max(ty,fell)+1,tx,ty);B.stroke();warp(A,X,fell,0);warp(B,X,fell,7)}
-   else if(ph==='joy'){/* the cloth moves like the sea and the whale leaps over it */const q=(now-t0)/4300;wv=5*Math.sin(Math.PI*Math.min(1,q));X=-z+(W+2*z)*q;const n=W<768?2:3,s=q*n%1,top=H-S;Y=top+z*.25-Math.sin(Math.PI*s)*Math.min(H-S-z*.12,z*(W<768?.95:1.3));rot=(s-.5)*78;const g=Math.floor(q*n);if(g!==hop){hop=g;pop(X,top,11)}cloth(wv,0);if(q>=1){ph='tow';x=-z*.2;hop=0;t0=now}}
-   else{/* it takes the finished cloth along and leaves an empty loom */const u=Math.min(1,(now-t0)/900);x+=spd()*1.25*u*dt;X=x;Y=H-S+4+sw*3;dx=Math.max(0,x+z*.2);cloth(3,dx);if(dx>W+z){pi=(pi+1)%PT.length;row=0;ph='weave';dir=1;x=-z;done=0;hop=0;C.clearRect(0,0,K.width,S)}}
-   put(M[0],X,Y,rot,ph==='weave'?dir:1);
-   {const g=ph==='weave'?dir:1,lag=z*1.02,X2=X-g*lag;let Y2=(ph==='weave'?fell:H-S)-z*.06+Math.sin(now/240)*2,r2=Math.sin(now/240)*5;if(ph==='joy'){const q=(now-t0-330)/4300,n=W<768?2:3,s=Math.max(0,q)*n%1;Y2=H-S+z*.2-Math.sin(Math.PI*s)*z*.75;r2=(s-.5)*70}put(M[1],ph==='joy'?X-lag*.9:X2,Y2,r2,g)}
-   bits=bits.filter(b=>(b.l-=dt*(b.b?.8:1.25))>0);for(const b of bits){b.x+=b.u*dt;b.y+=b.v*dt;if(!b.b)b.v+=230*dt;B.globalAlpha=Math.min(1,b.l*1.6);B.beginPath();B.arc(b.x,b.y,b.r,0,7);if(b.b){B.strokeStyle='#fff6e6';B.lineWidth=1.4;B.stroke()}else{B.fillStyle='#fff6e6';B.fill()}B.globalAlpha=1}},
-  ply=()=>{const off=calm||T.classList.contains('hld')||T.classList.contains('off')||document.hidden;cancelAnimationFrame(raf);raf=0;if(!off){const n=performance.now();t0+=n-last;last=n;raf=requestAnimationFrame(step)}};
-  const go=()=>{size();if(calm){row=R;for(let r=0;r<R;r+=2)fill(r,0,cols);cloth(0,0);put(M[0],W*.5,H-S-z*.12,-4,1);put(M[1],W*.5-z,H-S-z*.05,0,1)}else ply()};
-  new MutationObserver(l=>l.some(m=>m.target===T)&&ply()).observe(T,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',ply);addEventListener('resize',()=>{clearTimeout(sea._r);sea._r=setTimeout(size,250)});setTimeout(go,900)}T.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});T.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>45){hold();g(i+(d<0?1:-1))}},{passive:true});new IntersectionObserver(l=>{vis=l[0].isIntersecting;T.classList.toggle('off',!vis)}).observe(T);g(0);pf();run()}
+ D.forEach((d,k)=>d.onclick=()=>{hold();g(k)});P.onclick=()=>{stop=!stop;T.classList.toggle('hld',stop);pf();run()};const sea=$('.sea',T);if(sea){const[P,Q]=$$('.thr path',sea),M=$$('.whl',sea),
+  /* one line, never lifted: each drawing starts and ends on the water. [width, path] */
+  D={shirt:[66,'h49V-26l10 7 7-11L50-43l-9-2q-8 8-16 0l-9 2L0-30l7 11 10-7V-1.500h49V0'],wheel:[58,'h29v-6a19 19 0 1 1 .1 0V-25L42-38 16-12 29-25 16-38 42-12 29-25H48 10 29V0h29'],mango:[54,'C14 0 8-10 8-20 8-36 24-47 41-45c8 1 8 10 1 10-7 0-2 20-12 30-4 4-12 4-12-6 0-9 11-11 11-3 0 7-7 8-5 14h30'],ikat:[64,'h32L13-22 32-45 51-22 32 0v-9L21-22 32-36 43-22 32-9V0h32'],lotus:[60,'h30C15-7 11-22 15-31c8 4 13 15 15 27-8-15-7-32 0-43 7 11 8 28 0 43 2-12 7-23 15-27C49-22 45-7 30 0h30']},
+  SET=[['shirt','wheel','mango','ikat','lotus'],['lotus','ikat','shirt','mango','wheel']];
+  let W=0,H=0,z=0,base=0,k=1,sp=0,mx=[],pts=[],L=0,si=0,s=0,x=0,dir=1,wait=0,last=0,raf=0,bits=[],air=0;
+  const abs=(d,X,Y,c)=>{/* scale and move a path written in units */let m,o='',cx=0,cy=0;const R=/([a-zA-Z])([^a-zA-Z]*)/g;while(m=R.exec(d)){const u=m[1],n=(m[2].match(/-?\d*\.?\d+/g)||[]).map(Number),l=u===u.toLowerCase();if(u==='a')o+=`a${19*c} ${19*c} 0 1 1 ${n[5]*c} ${n[6]*c}`;else if(l)o+=u+n.map(v=>+(v*c).toFixed(2)).join(' ');else if(u==='H')o+='H'+n.map(v=>(X+v*c).toFixed(1)).join(' ');else if(u==='V')o+='V'+n.map(v=>(Y+v*c).toFixed(1)).join(' ');else o+=u+n.map((v,i)=>(i%2?Y+v*c:X+v*c).toFixed(1)).join(' ')}return o},
+  build=()=>{const l=W<768?172:205,w0=W-l-(W<768?52:84),n=Math.max(2,Math.min(6,Math.floor(w0/205)));sp=w0/n;mx=[];let d=`M-90 ${base}`,X=-90;const wave=to=>{const q=Math.max(2,Math.round((to-X)/34)),w=(to-X)/q;for(let i=0;i<q;i++)d+=`q${(w/2).toFixed(2)} ${i%2?6:-6} ${w.toFixed(2)} 0`;X=to};
+    for(let i=0;i<n;i++){const[w,p]=D[SET[si%2][(i+(si>>1))%5]],c=l+sp*(i+.5);mx.push(c);wave(c-w*k/2);d+=abs(p,X,base,k);X+=w*k}wave(W+90);P.setAttribute('d',d);Q.setAttribute('d','');L=P.getTotalLength();pts=[];let hi=-1e9;for(let i=0;i<=900;i++){hi=Math.max(hi,P.getPointAtLength(L*i/900).x);pts.push(hi)}},
+  can=X=>{let a=0,b=900;if(pts[0]>X)return 0;while(a<b){const c=a+b+1>>1;pts[c]<=X?a=c:b=c-1}return L*a/900},
+  show=()=>{P.style.strokeDasharray=s.toFixed(1)+' '+(L+9)},
+  size=()=>{const w=T.clientWidth;if(w===W)return;W=w;H=sea.clientHeight;z=M[0].clientWidth;base=H-9;k=W<768?.92:1.06;build();s=0;x=-z*.4;dir=1;wait=0;show()},
+  put=(m,X,Y,r,f)=>{m.style.transform=`translate(${(X-m.clientWidth/2).toFixed(1)}px,${(Y-m.clientHeight/2).toFixed(1)}px) scaleX(${f}) rotate(${r.toFixed(1)}deg)`},
+  dot=(X,Y,u,v,r,b)=>{if(bits.length>26)return;const c=document.createElement('i');c.className=b?'wbb':'wdr';c.style.cssText=`left:${X}px;top:${Y}px;width:${r*2}px;height:${r*2}px`;sea.append(c);bits.push(1);c.animate([{transform:'none',opacity:1},{transform:`translate(${u}px,${v}px)`,opacity:b?.7:1,offset:.5},{transform:b?`translate(${u*1.6}px,${v*1.7}px)`:`translate(${u*1.8}px,6px)`,opacity:0}],{duration:b?1500:750,easing:b?'ease-out':'cubic-bezier(.3,.6,.6,1)'}).onfinish=()=>{c.remove();bits.pop()}},
+  pop=X=>{for(let i=0;i<7;i++)dot(X,base-4,(i-3)*9,-18-(i%3)*13,1.6+i%3*.9,0)},
+  /* out: it swims and leaves the thread behind. Back: it leaps over every drawing and gathers the thread in */
+  hop=X=>{if(dir>0)return 0;let h=0;for(const c of mx){const q=(X-c)/(sp*.36);if(Math.abs(q)<1)h=Math.max(h,1-q*q)}return h},
+  step=now=>{raf=requestAnimationFrame(step);if(now-last<(W<768?30:15))return;const dt=Math.min(.05,(now-last)/1000);last=now;
+   if(wait>0){wait-=dt;if(wait<=0&&dir<0){/* facing left now */}else if(wait<=0){si++;build();s=0}return}
+   const v=(W<768?105:Math.min(230,W/6.2))*(dir<0?1.25:1);x+=dir*v*dt;const up=hop(x),hh=Math.min(H-z*.62,50*k+z*.3),Y=base-z*.2-up*hh*.86+Math.sin(now/330)*2.5,slope=(hop(x+dir*8)-hop(x-dir*8))*hh*.86/16,rot=Math.max(-38,Math.min(38,-slope*46))+Math.sin(now/330)*3;
+   if(up>.04&&!air){air=1;pop(x)}else if(up<=.04&&air){air=0;pop(x)}
+   if(Math.random()<dt*2.2)dot(x+dir*z*.42,Y-z*.12,(Math.random()-.5)*16,-22-Math.random()*16,2+Math.random()*3,1);
+   const tail=x-dir*z*.47,g=can(tail);s=dir>0?Math.min(g,s+v*4.5*dt):Math.max(0,Math.min(s,g));show();
+   const e=P.getPointAtLength(s),ty=Y-z*.06;Q.setAttribute('d',e.x>-60&&e.x<W+60?`M${e.x.toFixed(1)} ${e.y.toFixed(1)}Q${((e.x+tail)/2).toFixed(1)} ${(Math.max(e.y,ty)+3).toFixed(1)} ${tail.toFixed(1)} ${ty.toFixed(1)}`:'');
+   put(M[0],x,Y,rot,dir);{const X=x-dir*z*1.05,u=hop(X),sl=(hop(X+dir*8)-hop(X-dir*8))*hh*.7/16;put(M[1],X,base-z*.13-u*hh*.84+Math.sin(now/240)*2,Math.max(-38,Math.min(38,-sl*46))+Math.sin(now/240)*4,dir)}
+   if(dir>0&&x>W+z*2){dir=-1;s=L;show();Q.setAttribute('d','');wait=1.6;x=W+z}else if(dir<0&&x<-z*2){dir=1;s=0;show();Q.setAttribute('d','');wait=.5;x=-z*.8}},
+  ply=()=>{const off=calm||T.classList.contains('hld')||T.classList.contains('off')||document.hidden;cancelAnimationFrame(raf);raf=0;if(!off&&W){last=performance.now();raf=requestAnimationFrame(step)}},
+  go=()=>{size();if(calm){s=L;show();put(M[0],mx[0]+sp/2,base-z*.2,0,1);put(M[1],mx[0]+sp/2-z,base-z*.13,0,1)}else ply()};
+  new MutationObserver(l=>l.some(m=>m.target===T)&&ply()).observe(T,{attributes:true,attributeFilter:['class']});document.addEventListener('visibilitychange',ply);addEventListener('resize',()=>{clearTimeout(sea._r);sea._r=setTimeout(size,250)});setTimeout(go,700)}T.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});T.addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>45){hold();g(i+(d<0?1:-1))}},{passive:true});new IntersectionObserver(l=>{vis=l[0].isIntersecting;T.classList.toggle('off',!vis)}).observe(T);g(0);pf();run()}
  const io=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){x.target.classList.add('is-in');io.unobserve(x.target)}}),{rootMargin:'0px 0px -6% 0px'});$$('.reveal',H).forEach(x=>io.observe(x))}}
 /* ---------- checkout ---------- */
 {const F=$('form.checkout');if(F&&window.jQuery){const J=jQuery,f=n=>F.elements[n],v=n=>(f(n)?.value||'').trim(),R={billing_first_name:[x=>x.length>1,'Please enter your name.'],billing_phone:[x=>/^[6-9]\d{9}$/.test(x.replace(/\D/g,'').slice(-10)),'Please enter a 10-digit mobile number.'],billing_postcode:[x=>/^[1-8]\d{5}$/.test(x),'Please enter a 6-digit PIN code.'],billing_city:[x=>x.length>1,'Please enter your city.'],billing_state:[x=>x,'Please choose your state.'],billing_address_1:[x=>x.length>4,'Please enter your house and street.'],billing_email:[x=>x?/^\S+@\S+\.\S+$/.test(x):!f('ww_account')?.checked,()=>v('billing_email')?'Please check the email address.':'Please add your email, or untick "Create an account".']};
