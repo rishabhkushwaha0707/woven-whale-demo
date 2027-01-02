@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.30' );
+define( 'WW_VER', '0.9.31' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -325,3 +325,5 @@ function ww_account_after_order( $id ) {
 	foreach ( array( 'first_name', 'last_name', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone', 'email' ) as $k ) update_user_meta( $u, "billing_$k", $o->{"get_billing_$k"}() );
 	WC()->mailer()->customer_new_account( $u, $d, true );
 }
+/** Engage 360 has its own sign-up pop-up. Only that pop-up is blocked: its messages and events keep working. */
+add_action( 'wp_head', function () { if ( ! ww_v( 'rules', 'pop', 'eng' ) ) return; ?><style>iframe[id^="engage360_onsite"],iframe[src*="/onsitepush/"]{display:none!important}</style><script>new MutationObserver(l=>{for(const m of l)for(const n of m.addedNodes)if(n.nodeName==='IFRAME'&&/^engage360_onsite|\/onsitepush\//.test(n.id+(n.getAttribute('src')||''))){n.remove();document.body.style.removeProperty('overflow')}}).observe(document.documentElement,{childList:true,subtree:true})</script><?php }, 3 );
