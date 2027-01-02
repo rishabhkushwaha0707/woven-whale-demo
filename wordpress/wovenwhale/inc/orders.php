@@ -13,7 +13,7 @@ function ww_delivered( $o ) { return $o->has_status( array( 'completed', 'receiv
 function ww_can_ask( $o ) {
 	if ( ! ww_delivered( $o ) || $o->get_meta( '_ww_req' ) ) return false;
 	$d = (int) $o->get_meta( '_ww_delivered' ) ?: ( $o->get_date_completed() ? $o->get_date_completed()->getTimestamp() : 0 );
-	return $d && $d > time() - max( 1, (int) ww_after( 'open' ) ) * DAY_IN_SECONDS;
+	return $d && $d > time() - ( max( 1, (int) ww_after( 'open' ) ) + ( 'del' === ww_after( 'comp' ) ? 0 : 7 ) ) * DAY_IN_SECONDS;
 }
 foreach ( array( 'completed', 'received' ) as $ww_s ) add_action( "woocommerce_order_status_$ww_s", function ( $id, $o ) { if ( ! $o->get_meta( '_ww_delivered' ) || 'received' === $o->get_status() ) { $o->update_meta_data( '_ww_delivered', time() ); $o->save(); } }, 10, 2 );
 const WW_REQ = array( 'new' => 'We got your request', 'ok' => 'Approved', 'pickup' => 'Pickup booked', 'done' => 'Finished', 'no' => 'Not approved' );
@@ -72,12 +72,12 @@ add_action( 'template_redirect', function () {
 		$back( 'Done. Your order is changed. The amount stays the same.' );
 	}
 	if ( 'ask' === $do ) {
-		$ty = $g( 'type' ); $why = $g( 'why' ); $in = array();
+		$ty = $g( 'type' ); $why = $g( 'why' ); $in = array(); $ids = array();
 		if ( ! ww_can_ask( $o ) || ! isset( ww_why()[ $ty ] ) ) $back( 'We cannot take this request here. Please message us on WhatsApp.', 'error' );
 		if ( ! in_array( $why, ww_why()[ $ty ], true ) ) $back( 'Please choose a reason.', 'error' );
-		foreach ( array_map( 'absint', (array) ( $_POST['items'] ?? array() ) ) as $i ) { $it = $o->get_item( $i ); if ( $it instanceof WC_Order_Item_Product && (int) $it->get_order_id() === $id ) $in[] = trim( ww_item_name( $it ) . ' ' . ww_var_label( $it->get_product() ) ) . ( 'exchange' === $ty && ( $w = sanitize_text_field( wp_unslash( $_POST['want'][ $i ] ?? '' ) ) ) ? " (wants $w)" : '' ); } // phpcs:ignore
+		foreach ( array_map( 'absint', (array) ( $_POST['items'] ?? array() ) ) as $i ) { $it = $o->get_item( $i ); if ( $it instanceof WC_Order_Item_Product && (int) $it->get_order_id() === $id && ( $ids[] = $i ) ) $in[] = trim( ww_item_name( $it ) . ' ' . ww_var_label( $it->get_product() ) ) . ( 'exchange' === $ty && ( $w = sanitize_text_field( wp_unslash( $_POST['want'][ $i ] ?? '' ) ) ) ? " (wants $w)" : '' ); } // phpcs:ignore
 		if ( ! $in ) $back( 'Please choose at least one item.', 'error' );
-		$r = array( 'type' => $ty, 'items' => $in, 'why' => $why, 'more' => mb_substr( sanitize_textarea_field( wp_unslash( $_POST['more'] ?? '' ) ), 0, 600 ), 'at' => time() ); // phpcs:ignore
+		$r = array( 'type' => $ty, 'items' => $in, 'ids' => $ids, 'why' => $why, 'more' => mb_substr( sanitize_textarea_field( wp_unslash( $_POST['more'] ?? '' ) ), 0, 600 ), 'at' => time() ); // phpcs:ignore
 		$o->update_meta_data( '_ww_req', $r ); $o->update_meta_data( '_ww_req_st', 'new' ); $o->save();
 		$t = ucfirst( $ty ) . ' asked for: ' . implode( '; ', $in ) . ". Reason: $why." . ( $r['more'] ? " Note: {$r['more']}" : '' ); $o->add_order_note( $t, 0, false );
 		ww_tell( $o, ucfirst( $ty ) . " request: order $no", "$t Reply to the customer, then set the request status inside the order." );
@@ -152,7 +152,7 @@ add_action( 'add_meta_boxes', function ( $sc, $p = null ) {
 add_action( 'woocommerce_process_shop_order_meta', function ( $id ) {
 	if ( ! isset( $_POST['ww_req_st'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_ww_req_n'] ?? '' ) ), 'ww_req' ) || ! current_user_can( 'edit_shop_orders' ) ) return;
 	$o = wc_get_order( $id ); $s = sanitize_key( $_POST['ww_req_st'] ); if ( ! $o || ! isset( WW_REQ[ $s ] ) || $o->get_meta( '_ww_req_st' ) === $s ) return;
-	$r = $o->get_meta( '_ww_req' ); $o->update_meta_data( '_ww_req_st', $s ); $o->save(); $o->add_order_note( ucfirst( $r['type'] ) . ' request: ' . WW_REQ[ $s ] . '.', 1, true );
+	$r = $o->get_meta( '_ww_req' ); $o->update_meta_data( '_ww_req_st', $s ); $o->save(); $o->add_order_note( ucfirst( $r['type'] ) . ' request: ' . WW_REQ[ $s ] . '.', 1, true ); do_action( 'ww_req_status', $o, $s, $r );
 }, 60 );
 add_action( 'admin_menu', function () {
 	add_submenu_page( 'woocommerce', 'Customer requests', 'Customer requests', 'edit_shop_orders', 'ww-requests', function () {
