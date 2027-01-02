@@ -180,10 +180,13 @@ function ww_move_screen() {
 	echo '<h2>1. On this website: copy this text</h2><textarea class="large-text code" rows="7" readonly onclick="this.select()">' . esc_textarea( wp_json_encode( ww_export(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ) . '</textarea><h2>2. On the other website: open this same screen and paste it here</h2><form method="post" onsubmit="return confirm(\'This replaces the texts and photos of this website with the pasted ones. Continue?\')">'; wp_nonce_field( 'ww_move' ); echo '<textarea class="large-text code" rows="7" name="ww_in" required></textarea>'; submit_button( 'Paste and replace' ); echo '</form></div>';
 }
 
-/** Once, with 0.9.33: the three old cut-out banners and the old category pictures become the new studio scenes. Own banners and the New Year banner stay. */
+/** Once, with 0.9.34: the three old cut-out banners and the old category pictures become the new studio scenes. Own banners and the New Year banner stay. */
 add_action( 'admin_init', function () {
-	if ( get_option( 'ww_mig33' ) || ! current_user_can( WW_CAP ) ) return; $o = (array) get_option( 'ww_set', array() ); update_option( 'ww_set_before33', $o, false ); $D = ww_schema()['home'][2];
-	if ( isset( $o['home']['banners']['rows'] ) ) { $old = array( 'a:n_ikat', 'a:n_zari', 'a:n_van' ); $keep = array_values( array_filter( $o['home']['banners']['rows'], fn( $r ) => ! in_array( $r['img'] ?? '', $old, true ) ) ); if ( count( $keep ) < count( $o['home']['banners']['rows'] ) ) $o['home']['banners']['rows'] = array_merge( $keep, array_values( array_filter( $D['banners'][2]['rows']['d'], fn( $r ) => ! empty( $r['ph'] ) ) ) ); }
-	if ( isset( $o['home']['cats']['rows'] ) && ! array_filter( $o['home']['cats']['rows'], fn( $r ) => ! str_starts_with( $r['img'] ?? '', 'a:t_' ) ) ) unset( $o['home']['cats']['rows'] );
-	update_option( 'ww_set', $o ); update_option( 'ww_mig33', 1 ); ww_fresh();
+	if ( get_option( 'ww_mig34' ) || ! current_user_can( WW_CAP ) ) return; $o = (array) get_option( 'ww_set', array() ); if ( ! get_option( 'ww_set_before33' ) ) update_option( 'ww_set_before33', $o, false ); $D = ww_schema()['home'][2];
+	if ( isset( $o['home']['banners']['rows'] ) ) {
+		$R = $o['home']['banners']['rows']; $old = fn( $r ) => empty( $r['ph'] ) && empty( $r['full'] ) && ( in_array( $r['img'] ?? '', array( 'a:n_ikat', 'a:n_zari', 'a:n_van' ), true ) || in_array( strtolower( $r['k'] ?? '' ), array( 'the ikat edit', 'festive special', 'the jamdani edit' ), true ) );
+		$keep = array_values( array_filter( $R, fn( $r ) => ! $old( $r ) ) ); if ( count( $keep ) < count( $R ) && ! array_filter( $keep, fn( $r ) => ! empty( $r['ph'] ) ) ) $keep = array_merge( $keep, array_values( array_filter( $D['banners'][2]['rows']['d'], fn( $r ) => ! empty( $r['ph'] ) ) ) ); $o['home']['banners']['rows'] = $keep;
+	}
+	if ( isset( $o['home']['cats']['rows'] ) && ! array_filter( $o['home']['cats']['rows'], fn( $r ) => ! empty( $r['ph'] ) ) ) { $c = $o['home']['cats']['rows']; $n = array_map( 'strtolower', array_column( $c, 'label' ) ); if ( ! array_diff( $n, array( 'ikat', 'jamdani', 'zari', 'linen', 'cotton' ) ) ) unset( $o['home']['cats']['rows'] ); }
+	update_option( 'ww_set', $o ); update_option( 'ww_mig34', 1 ); ww_fresh();
 }, 20 );
