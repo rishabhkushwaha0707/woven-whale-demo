@@ -1,7 +1,7 @@
 <?php
 /** Woven Whale theme. */
 defined( 'ABSPATH' ) || exit;
-define( 'WW_VER', '0.9.36' );
+define( 'WW_VER', '0.9.37' );
 define( 'WW_DIR', get_template_directory() );
 define( 'WW_URI', esc_url( get_template_directory_uri() ) );
 
@@ -328,3 +328,5 @@ function ww_account_after_order( $id ) {
 }
 /** Engage 360 has its own sign-up pop-up. Only that pop-up is blocked: its messages and events keep working. */
 add_action( 'wp_head', function () { if ( ! ww_v( 'rules', 'pop', 'eng' ) ) return; ?><style>iframe[id^="engage360_onsite"],iframe[src*="/onsitepush/"]{display:none!important}</style><script>new MutationObserver(l=>{for(const m of l)for(const n of m.addedNodes)if(n.nodeName==='IFRAME'&&/^engage360_onsite|\/onsitepush\//.test(n.id+(n.getAttribute('src')||''))){n.remove();document.body.style.removeProperty('overflow')}}).observe(document.documentElement,{childList:true,subtree:true})</script><?php }, 3 );
+/** The header floats over the banner when the banner is the first thing on the homepage. */
+add_filter( 'body_class', function ( $c ) { if ( is_front_page() ) { $o = (array) get_option( 'ww_set', array() ); $a = array_keys( ww_schema()['home'][2] ); $r = array_values( array_intersect( $o['home']['_order'] ?? array(), $a ) ); $r = array_merge( $r, array_diff( $a, $r ) ); $off = $o['home']['_off'] ?? array( 'touch', 'quote', 'own1', 'own2' ); $r = array_values( array_diff( $r, $off ) ); if ( 'banners' === ( $r[0] ?? '' ) && ww_banners() ) $c[] = 'ovl'; if ( ! ww_v( 'bar', 'bar', 'on' ) ) $c[] = 'nobar'; } return $c; } );
