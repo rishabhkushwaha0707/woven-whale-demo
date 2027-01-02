@@ -11,7 +11,7 @@ function ww_st_install() {
 	dbDelta( 'CREATE TABLE ' . ww_st_t( 'log' ) . " (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, at datetime NOT NULL, pid bigint(20) unsigned NOT NULL, d int(11) NOT NULL, q int(11) NOT NULL, why varchar(190) NOT NULL DEFAULT '', who varchar(60) NOT NULL DEFAULT '', PRIMARY KEY  (id), KEY pid (pid), KEY at (at)) $c;" );
 	dbDelta( 'CREATE TABLE ' . ww_st_t( 'back' ) . " (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, k varchar(100) NOT NULL, shop varchar(20) NOT NULL, ref varchar(60) NOT NULL DEFAULT '', pid bigint(20) unsigned NOT NULL, q int(11) NOT NULL DEFAULT 1, why varchar(190) NOT NULL DEFAULT '', at datetime NOT NULL, st varchar(10) NOT NULL DEFAULT 'wait', done datetime NULL, PRIMARY KEY  (id), UNIQUE KEY k (k), KEY st (st)) $c;" );
 	dbDelta( 'CREATE TABLE ' . ww_st_t( 'line' ) . " (id bigint(20) unsigned NOT NULL AUTO_INCREMENT, k varchar(100) NOT NULL, shop varchar(20) NOT NULL, ref varchar(60) NOT NULL DEFAULT '', pid bigint(20) unsigned NOT NULL, q int(11) NOT NULL DEFAULT 1, st varchar(10) NOT NULL DEFAULT 'sold', made datetime NULL, at datetime NOT NULL, PRIMARY KEY  (id), UNIQUE KEY k (k), KEY shop (shop)) $c;" );
-	if ( ! get_option( 'ww_st_from' ) ) update_option( 'ww_st_from', current_time( 'Y-m-d H:i:s' ), false );
+	if ( ! get_option( 'ww_st_from' ) ) update_option( 'ww_st_from', 'wovenwhale.com' === wp_parse_url( home_url(), PHP_URL_HOST ) ? '2027-01-02 19:23:00' : current_time( 'Y-m-d H:i:s' ), false );
 	foreach ( wc_get_orders( array( 'status' => 'shipped', 'limit' => 300 ) ) as $o ) if ( $o instanceof WC_Order && ! $o->get_meta( '_ww_out' ) ) { $o->update_meta_data( '_ww_out', time() ); $o->save_meta_data(); }
 	ww_st_last( true ); update_option( 'ww_st_db', '1' );
 }
@@ -82,10 +82,10 @@ function ww_st_read( $file ) {
 	if ( ! $has( 'seller_sku_code', 'seller_sku', 'sku' ) ) { fclose( $h ); return array( array(), 'This file has no Seller SKU column. Please use MDirect_Orders_Report or MDirect_Returns_Report.' ); } // phpcs:ignore
 	$o = array();
 	while ( false !== ( $l = fgetcsv( $h, 0, $sep, '"', '' ) ) ) {
-		$sku = $c( $l, 'seller_sku_code', 'seller_sku', 'sku' ); $ln = $c( $l, 'order_line_id', 'order_item_id' ); $ref = $c( $l, 'order_group_id', 'store_order_id', 'order_id', 'order_release_id', 'seller_order_id', 'order_number' ); if ( ! $sku || ( ! $ln && ! $ref ) ) continue;
+		$sku = $c( $l, 'seller_sku_code', 'seller_sku', 'sku' ); $ln = $c( $l, 'order_line_id', 'order_item_id' ); $ref = $c( $l, 'order_group_id', 'order_id_fk', 'order_id', 'order_release_id', 'store_order_id', 'seller_order_id', 'order_number' ); if ( ! $sku || ( ! $ln && ! $ref ) ) continue;
 		$s = strtoupper( $c( $l, 'status', 'order_status' ) ); $rto = $day( $c( $l, 'order_rto_date', 'rto_creation_date' ) ); $ret = $day( $c( $l, 'return_created_date', 'return_creation_date' ) ); $can = $day( $c( $l, 'cancelled_on', 'canceled_on' ) ); $shp = $day( $c( $l, 'shipped_on', 'inscanned_on' ) ); $rs = strtoupper( $c( $l, 'return_status' ) );
 		$st = 'sold'; if ( $rto || 'RTO' === $s ) $st = 'rto'; elseif ( $ret || 'RETURN' === $s ) $st = 'return'; elseif ( $can || in_array( $s, array( 'F', 'IC', 'CANCELLED', 'CANCELED' ), true ) ) $st = $shp ? 'rto' : 'cancelled';
-		$o[] = array( 'line' => $ln ?: "$ref-$sku", 'ref' => $ref ?: $ln, 'sku' => $sku, 'q' => max( 1, (int) $c( $l, 'quantity', 'qty' ) ), 'made' => $day( $c( $l, 'created_on', 'order_created_date', 'order_date', 'purchase_date' ) ), 'st' => $st, 'got' => 'DLS' === $rs ? $day( $c( $l, 'lmdo_last_modified_on', 'return_delivered_date' ) ) : '' );
+		$o[] = array( 'line' => $ln ?: "$ref-$sku", 'ref' => $ref ?: $ln, 'sku' => $sku, 'q' => max( 1, (int) $c( $l, 'quantity', 'qty' ) ), 'made' => $day( $c( $l, 'created_on', 'order_created_date', 'order_date', 'purchase_date' ) ), 'st' => $st, 'pack' => $has( 'packed_on' ) ? ( $day( $c( $l, 'packed_on' ) ) ?: 'no' ) : '', 'got' => 'DLS' === $rs ? $day( $c( $l, 'lmdo_last_modified_on', 'return_delivered_date' ) ) : '' );
 	}
 	fclose( $h ); return array( $o, '' ); // phpcs:ignore
 }
@@ -94,10 +94,10 @@ function ww_st_skus() { static $m = null; if ( null === $m ) { $m = array(); for
 function ww_st_plan( $shop, $r ) {
 	global $wpdb; $from = (string) get_option( 'ww_st_from' ); $pid = $r['pid'] ?? ( ww_st_skus()[ strtoupper( $r['sku'] ) ] ?? 0 ); if ( ! $pid ) return array( 'who', 'SKU not found' );
 	$k = "$shop-{$r['line']}"; $old = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . ww_st_t( 'line' ) . ' WHERE k=%s', $k ) ); $b = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . ww_st_t( 'back' ) . ' WHERE k=%s', $k ) ); // phpcs:ignore
-	$new = ! $old && ( ! $r['made'] || $r['made'] >= $from || substr( $r['made'], 0, 10 ) > substr( $from, 0, 10 ) );
+	$shelf = ! $old && 'sold' === $r['st'] && ! empty( $r['pack'] ) && ( 'no' === $r['pack'] || $r['pack'] >= $from ); $new = $shelf || ! $old && ( ! $r['made'] || $r['made'] >= $from || substr( $r['made'], 0, 10 ) > substr( $from, 0, 10 ) );
 	if ( in_array( $r['st'], array( 'rto', 'return' ), true ) ) { if ( $b ) return array( '', 'Already on the list' ); if ( $r['got'] && $r['got'] < $from ) return array( '', 'Came back before your count' ); return array( $new ? 'soldback' : 'back', ( $new ? 'Take ' . $r['q'] . ' out, then ' : '' ) . 'wait for it to come back' ); }
 	if ( 'cancelled' === $r['st'] ) return $old && 'sold' === $old->st ? array( 'undo', 'Cancelled: add ' . $old->q . ' back' ) : array( '', 'Cancelled, nothing to do' );
-	if ( $old ) return array( '', 'Already counted' ); return $new ? array( 'sold', 'Take ' . $r['q'] . ' out of stock' ) : array( '', 'Before your count, already in it' );
+	if ( $old ) return array( '', 'Already counted' ); return $new ? array( 'sold', 'Take ' . $r['q'] . ' out of stock' . ( $shelf && $r['made'] < $from ? ' (it was still on your shelf when you counted)' : '' ) ) : array( '', 'Before your count, already in it' );
 }
 function ww_st_apply( $shop, $r ) {
 	global $wpdb; $p = ww_st_plan( $shop, $r ); $c = $p[0]; if ( ! $c || 'who' === $c ) return $c; $k = "$shop-{$r['line']}"; $pid = $r['pid'] ?? ww_st_skus()[ strtoupper( $r['sku'] ) ]; $nm = WW_SHOPS[ $shop ] ?? $shop; $t = ww_st_t( 'line' );
